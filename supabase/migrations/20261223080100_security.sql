@@ -1,4 +1,9 @@
 -- Functions, triggers, grants and row level security.
+-- Stated explicitly because newer Supabase projects do not grant table access by default. Narrowed further down.
+grant usage on schema public to anon, authenticated, service_role;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
 
 -- ───────────── entitlement helpers (private schema: never exposed through the API) ─────────────
 create function private.plan_of(uid uuid) returns text language sql stable security definer set search_path = '' as $$
