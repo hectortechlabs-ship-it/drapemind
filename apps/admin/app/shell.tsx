@@ -28,7 +28,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={qc}><RoleContext.Provider value={state.role}><div className="mx-auto grid max-w-7xl gap-8 px-5 py-6 md:grid-cols-[12rem_1fr] md:py-10">
     <aside><p className="font-serif text-2xl">DrapeMind</p><p className="mb-5 text-sm text-muted">Staff, {state.role}</p>
       <nav aria-label="Sections" className="flex gap-1 overflow-x-auto md:flex-col">{allowed(state.role).map((s) => <Link key={s.id} href={`/${s.id}`} aria-current={path === `/${s.id}` ? "page" : undefined} className="whitespace-nowrap border-l-2 border-transparent px-3 py-2 text-muted hover:text-ink aria-[current=page]:border-gold aria-[current=page]:text-ink">{s.label}</Link>)}</nav>
-      <button className="mt-5 px-3 text-sm underline underline-offset-4" onClick={() => void db().auth.signOut()}>Sign out {state.email}</button></aside>
+      <button className="mt-5 max-w-full break-words px-3 text-left text-sm underline underline-offset-4" onClick={() => void db().auth.signOut()}>Sign out {state.email}</button></aside>
     <main id="main" className="min-w-0">{children}</main></div></RoleContext.Provider></QueryClientProvider>;
 }
 function SignIn() {
