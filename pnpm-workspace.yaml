@@ -1,0 +1,3 @@
+packages: ["apps/*", "packages/*"]
+onlyBuiltDependencies: [supabase, esbuild, sharp, "@parcel/watcher", unrs-resolver]
+ignoredBuiltDependencies: [onnxruntime-node, protobufjs]

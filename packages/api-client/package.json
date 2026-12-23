@@ -1,0 +1,2 @@
+{ "name": "@drapemind/api-client", "version": "0.1.0", "private": true, "type": "module", "main": "./src/index.ts", "types": "./src/index.ts",
+  "scripts": { "typecheck": "tsc -p ." }, "dependencies": { "@drapemind/ai": "workspace:*", "@drapemind/database": "workspace:*", "@drapemind/shared-types": "workspace:*", "@drapemind/recommendation-engine": "workspace:*", "@drapemind/validation": "workspace:*", "@supabase/supabase-js": "^2.121.0", "@tanstack/react-query": "^5.0.0" }, "peerDependencies": { "react": ">=19" }, "devDependencies": { "@types/react": "^19.0.0" } }
