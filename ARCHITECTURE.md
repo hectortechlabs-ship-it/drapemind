@@ -13,7 +13,7 @@ flowchart LR
     cron[Scheduled jobs]
   end
   cron --> fn
-  fn --> ai[Gemini or OpenAI]
+  fn --> ai[Cloudflare Workers AI, or OpenAI or Gemini]
   fn --> wx[Open-Meteo]
   fn --> tryon[FASHN try-on]
   fn --> pay[Razorpay and Stripe]

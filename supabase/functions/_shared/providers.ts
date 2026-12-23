@@ -1,4 +1,5 @@
 // Provider-independent model access. Add a provider by implementing Provider and listing it in PROVIDERS.
+import { fromChat, spentForToday, toChat } from "./cloudflare.ts";
 import { HttpError } from "./core.ts";
 
 export interface ToolCall { id: string; name: string; args: Record<string, unknown>; signature?: string }
@@ -23,6 +24,7 @@ async function post(url: string, headers: Record<string, string>, payload: unkno
     console.error("provider", res.status, detail); // the provider's own reason, such as a spent quota. It never contains the key
     // An allowance of zero never recovers by waiting, so do not tell people to try again in a minute.
     if (res.status === 429 && /"quota_limit_value":\s*"0"|limit: 0\b/.test(detail)) throw new HttpError(503, "NO_QUOTA", "The AI service is not ready yet. You can carry on without it.");
+    if (res.status === 429 && spentForToday(detail)) throw new HttpError(429, "DAILY_FREE_LIMIT", "The free AI allowance for today is used up. It comes back at midnight UTC. Everything else still works.");
     if (res.status === 429) throw new HttpError(429, "PROVIDER_BUSY", "The AI service is busy. Please try again in a minute.");
     throw new Error(`Provider returned ${res.status}: ${detail}`);
   }
@@ -96,11 +98,26 @@ const openai: Provider = {
   },
 };
 
-const PROVIDERS = [gemini, openai];
-const active = () => {
-  const preferred = Deno.env.get("AI_PROVIDER");
-  return PROVIDERS.filter((p) => p.key()).sort((a, b) => Number(b.name === preferred) - Number(a.name === preferred));
+// Free: 10,000 neurons a day for the whole account, after which calls fail and nothing is charged.
+// Cloudflare does not train on this content: https://developers.cloudflare.com/workers-ai/platform/data-usage/
+const cloudflare: Provider = {
+  name: "cloudflare",
+  key: () => Deno.env.get("CLOUDFLARE_ACCOUNT_ID") ? Deno.env.get("CLOUDFLARE_API_TOKEN") : undefined,
+  async generate(r, key) {
+    const model = Deno.env.get("CLOUDFLARE_MODEL") ?? "@cf/google/gemma-4-26b-a4b-it";
+    const account = Deno.env.get("CLOUDFLARE_ACCOUNT_ID")!.trim();
+    const d = await post(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/v1/chat/completions`, { Authorization: `Bearer ${key.trim()}` }, toChat(r, model));
+    const reply = fromChat(d, model, !!r.schema);
+    if (!reply.text && !reply.toolCalls.length) throw new HttpError(422, "NO_ANSWER", "The AI could not work with that. Try a different photo or wording.");
+    return reply;
+  },
 };
+
+const PROVIDERS = [cloudflare, openai, gemini];
+// Photos only go to services named here, in this order. Gemini has to be named on purpose,
+// because Google may use what is sent with a free key to improve its products.
+const active = () => (Deno.env.get("AI_PROVIDER") || "cloudflare,openai").split(",")
+  .map((n) => PROVIDERS.find((p) => p.name === n.trim())).filter((p): p is Provider => !!p?.key());
 export const configured = () => active().map((p) => p.name);
 
 /** Tries each configured provider in order; a rate limit or outage falls through to the next one. */

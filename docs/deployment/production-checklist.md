@@ -17,7 +17,7 @@
 
 **Needed for the features that say "not available yet"**
 
-- [ ] `GEMINI_API_KEY` or `OPENAI_API_KEY`: photo recognition, Drapa, selfie colour reading. Use a paid Gemini key, because Google may use free-tier content to improve its products
+- [ ] `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`: photo recognition, Drapa, selfie colour reading. Free up to a daily allowance, see [AI](../ai/README.md)
 - [ ] `FASHN_API_KEY`: try-on
 - [ ] Razorpay: keys, a plan each for Premium and Pro, their ids in the staff dashboard, and a webhook to `https://ocffygcguqgbfjfndbgr.supabase.co/functions/v1/billing-webhook` with all `subscription.*` events and `payment.captured`, `payment.failed`
 - [ ] Stripe: the same with prices, `SITE_URL`, and the events `customer.subscription.*`, `invoice.paid`, `invoice.payment_failed`

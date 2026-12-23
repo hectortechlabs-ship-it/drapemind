@@ -7,13 +7,25 @@
 | Outfits, purchase score, gaps, packing, analytics | On the device, no AI | Works |
 | Cutting out a plain background, reading colours | On the device | Works |
 | Cutting out a busy background | Web: a model in the browser, on request. Phone: the image worker | The photo is kept as it is |
-| Recognising clothes | Gemini or OpenAI. Web can also use CLIP in the browser | People fill in the details |
-| Care labels, receipts, inspiration photos | Gemini or OpenAI | Says not available |
-| Drapa | Gemini or OpenAI | Says not on duty |
-| Colour from a selfie | Gemini or OpenAI | People choose their undertone by hand |
+| Recognising clothes | Cloudflare Workers AI. Web can also use CLIP in the browser | People fill in the details |
+| Care labels, receipts, inspiration photos | Cloudflare Workers AI | Says not available |
+| Drapa | Cloudflare Workers AI | Says not on duty |
+| Colour from a selfie | Cloudflare Workers AI | People choose their undertone by hand |
 | Try-on | FASHN | Says not available |
 
-Defaults are `gemini-3.8-flash` and `gpt-6-luna`, changed with `GEMINI_MODEL` and `OPENAI_MODEL`. With both keys, one takes over when the other fails. Another provider is one object in `supabase/functions/_shared/providers.ts`.
+## The free setup
+
+[Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) gives each account 10,000 neurons a day. On the Workers Free plan, calls past that fail and nothing is charged. The allowance returns at 00:00 UTC and is shared by everyone who uses the app. The model is `@cf/google/gemma-4-26b-a4b-it`, which reads photos and calls tools. At its listed rate of 9,091 neurons per million input tokens and 27,273 per million output tokens, a photo costing 1,500 tokens in and 800 out uses about 35. Cloudflare [does not train on this content](https://developers.cloudflare.com/workers-ai/platform/data-usage/).
+
+1. In the Cloudflare dashboard open Workers AI, then Use REST API ([guide](https://developers.cloudflare.com/workers-ai/get-started/rest-api/)).
+2. Create a Workers AI API Token and copy it, and copy the Account ID.
+3. In Supabase, under Edge Functions, Secrets, save them as `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+
+Stay on the Workers Free plan. On Workers Paid, use above the allowance is billed.
+
+## Other providers
+
+OpenAI and Gemini also work with a paid key. Defaults are `gpt-6-luna` and `gemini-3.8-flash`, changed with `OPENAI_MODEL` and `GEMINI_MODEL`. `AI_PROVIDER` lists which services may be used, in order, such as `cloudflare,openai`, which is also the default. Gemini is only used when it is named there. When one fails, the next takes over. Name every service you use on the privacy page. Another provider is one object in `supabase/functions/_shared/providers.ts`.
 
 ## How cost is held down
 
@@ -31,7 +43,7 @@ Then, in order: try a lighter model for `GEMINI_MODEL` and compare its answers o
 
 ## Safety
 
-Text in photos and product descriptions is treated as data, and the system prompt says so. Answers must match a schema and pass Zod before use. The model cannot act: it proposes tools, and none of them deletes, buys or shares. Photos are sent only after consent, which is recorded. OpenAI calls set `store: false`. Use a paid Gemini key, because Google may use free-tier content to improve its products.
+Text in photos and product descriptions is treated as data, and the system prompt says so. Answers must match a schema and pass Zod before use. The model cannot act: it proposes tools, and none of them deletes, buys or shares. Photos are sent only after consent, which is recorded. OpenAI calls set `store: false`. Do not use a free Gemini key, because Google may use free-tier content to improve its products.
 
 ## Image worker
 

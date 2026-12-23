@@ -15,6 +15,7 @@ jobs:
       - run: pnpm lint --quiet
       - run: pnpm typecheck
       - run: pnpm test
+      - run: node --test supabase/tests/cloudflare.test.mjs
       - name: Bundle the mobile app for Android and iOS
         run: npx expo export -p android -p ios --output-dir /tmp/native
         working-directory: apps/mobile
