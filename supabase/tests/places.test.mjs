@@ -4,8 +4,8 @@ import { choosePlace, parsePlace } from "../functions/_shared/places.ts";
 const at = (name, country_code, population, more = {}) => ({ name, country_code, population, latitude: 0, longitude: 0, ...more });
 
 test("Goa means Goa in India, not Genoa", () => {
-  assert.equal(parsePlace("Goa", "IN").name, "Panaji");
-  assert.equal(parsePlace("goa, India", "US").name, "Panaji");
+  assert.equal(parsePlace("Goa", "IN").name, "Panjim");
+  assert.equal(parsePlace("goa, India", "US").name, "Panjim");
   assert.equal(parsePlace("Goa, Philippines", "IN").name, "goa");
   assert.equal(choosePlace([at("Genoa", "IT", 580097), at("Goa", "PH", 20936)], "goa", [], "PH").country_code, "PH");
 });

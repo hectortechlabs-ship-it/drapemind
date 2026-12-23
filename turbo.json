@@ -1,3 +1,3 @@
 { "$schema": "https://turbo.build/schema.json",
   "globalEnv": ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "NEXT_PUBLIC_SITE_URL"],
-  "tasks": { "build": { "outputs": [".next/**", "!.next/cache/**", "dist/**"] }, "typecheck": {}, "test": {}, "dev": { "cache": false, "persistent": true } } }
+  "tasks": { "source": { "dependsOn": ["^source"] }, "build": { "dependsOn": ["source"], "outputs": [".next/**", "!.next/cache/**", "dist/**"] }, "typecheck": { "dependsOn": ["source"] }, "test": { "dependsOn": ["source"] }, "dev": { "cache": false, "persistent": true } } }

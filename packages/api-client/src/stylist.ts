@@ -1,10 +1,12 @@
 import type { ToolCall, ToolOutcome } from "@drapemind/ai";
 import { asCandidate } from "@drapemind/ai";
-import type { Category, Garment, Mood, Occasion, Pattern } from "@drapemind/shared-types";
+import { OCCASION_LABELS, type Category, type Garment, type Mood, type Occasion, type Pattern } from "@drapemind/shared-types";
 import { analyseGaps, colourName, DECISIONS, distance, evaluatePurchase, generateOutfits, PALETTE, planTrip, suggestPurchases, type EngineContext } from "@drapemind/recommendation-engine";
 import { dayWeather, type Api, type Forecast } from "./api";
 
 const brief = (g: Garment) => ({ id: g.id, name: g.name, category: g.category, colours: g.colours.map((c) => c.name), status: g.status, wears: g.wearCount, last_worn: g.lastWornOn });
+/** The model can answer with an occasion that does not exist, such as "vacation". */
+const occasionOr = (x: unknown, other: Occasion): Occasion => (typeof x === "string" && Object.hasOwn(OCCASION_LABELS, x) ? (x as Occasion) : other);
 /** Runs Drapa's tool calls against the signed-in person's own data. Unknown ids are refused, not guessed. */
 export function stylistTools(o: { api: Api; wardrobe: Garment[]; ctx: EngineContext; today: string; city?: string | null; forecast?: Forecast | null }) {
   const { api, wardrobe, ctx, today } = o;
@@ -22,8 +24,8 @@ export function stylistTools(o: { api: Api; wardrobe: Garment[]; ctx: EngineCont
       case "get_profile": { const m = await api.me.load(); return { output: { style: ctx.prefs.aesthetics, favourite_colours: ctx.prefs.favouriteColours.map(colourName), avoid_colours: ctx.prefs.dislikedColours.map(colourName), palette: (ctx.prefs.palette ?? []).map(colourName), undertone: m.colour?.undertone, budget: m.prefs.monthly_budget, currency: m.profile.currency, city: m.profile.city, modesty: m.prefs.modesty, cultural: m.prefs.cultural, sizes: m.sizes ? { top: m.sizes.top_size, bottom: m.sizes.bottom_size, shoe: m.sizes.shoe_size } : null, wardrobe_size: wardrobe.length } }; }
       case "generate_outfits": {
         const weather = typeof a.temperature_c === "number" ? { temperature: a.temperature_c, rain: a.raining ? 80 : 0 } : dayWeather(o.forecast, today);
-        const r = generateOutfits(wardrobe, { occasion: a.occasion as Occasion, date: today, weather, mood: a.mood as Mood, include: a.must_include_item_ids?.length ? owned(a.must_include_item_ids).map((g) => g.id) : [], exclude: a.exclude_item_ids ?? [], count: Math.min(5, Math.max(1, a.count ?? 3)) }, ctx);
-        return { output: { outfits: r.outfits.map((x) => ({ score: x.score, items: x.items.map(({ id, name }) => ({ id, name })), reasons: x.reasons, warnings: x.warnings })), missing: r.missing }, card: r.outfits.length ? { type: "outfits", outfits: r.outfits.map((x) => ({ ids: x.items.map((g) => g.id), score: x.score, reasons: x.reasons, occasion: a.occasion })) } : undefined };
+        const r = generateOutfits(wardrobe, { occasion: occasionOr(a.occasion, "casual"), date: today, weather, mood: a.mood as Mood, include: a.must_include_item_ids?.length ? owned(a.must_include_item_ids).map((g) => g.id) : [], exclude: a.exclude_item_ids ?? [], count: Math.min(5, Math.max(1, a.count ?? 3)) }, ctx);
+        return { output: { outfits: r.outfits.map((x) => ({ score: x.score, items: x.items.map(({ id, name }) => ({ id, name })), reasons: x.reasons, warnings: x.warnings })), missing: r.missing }, card: r.outfits.length ? { type: "outfits", outfits: r.outfits.map((x) => ({ ids: x.items.map((g) => g.id), score: x.score, reasons: x.reasons, occasion: occasionOr(a.occasion, "casual") })) } : undefined };
       }
       case "evaluate_purchase": {
         const hex = /^#[0-9a-f]{6}$/i.test(a.colour_hex) ? a.colour_hex : "#808285";
@@ -36,10 +38,10 @@ export function stylistTools(o: { api: Api; wardrobe: Garment[]; ctx: EngineCont
       }
       case "get_weather": { const f = a.city ? await api.services.weather({ city: a.city }) : o.forecast; return { output: f ? { place: f.place, now: f.current, days: f.daily.slice(0, 7) } : { error: "No city is saved. Ask the person where they are." } }; }
       case "create_packing_list": {
-        const f = await api.services.weather({ city: a.destination }).catch(() => null), plan = planTrip(wardrobe, { start: a.start_date, end: a.end_date, occasion: (a.purpose as Occasion) ?? "travel", activities: [], laundry: false, weather: Object.fromEntries((f?.daily ?? []).map((d) => [d.date, dayWeather(f, d.date)!])) }, ctx);
+        const f = await api.services.weather({ city: a.destination }).catch(() => null), plan = planTrip(wardrobe, { start: a.start_date, end: a.end_date, occasion: occasionOr(a.purpose, "travel"), activities: [], laundry: false, weather: Object.fromEntries((f?.daily ?? []).map((d) => [d.date, dayWeather(f, d.date)!])) }, ctx);
         return { output: { items: plan.itemIds.map((i) => wardrobe.find((g) => g.id === i)!.name), combinations: plan.combinations, days: plan.days.length, missing: plan.missing, forecast_known: !!f, forecast_place: f?.place }, card: { type: "packing", destination: a.destination, ids: plan.itemIds, combinations: plan.combinations } };
       }
-      case "save_outfit": { await api.outfits.save({ name: a.name, items: owned(a.item_ids), occasion: a.occasion, source: "stylist" }); return { output: { saved: true }, card: { type: "saved", name: a.name } }; }
+      case "save_outfit": { await api.outfits.save({ name: a.name, items: owned(a.item_ids), occasion: occasionOr(a.occasion, "casual"), source: "stylist" }); return { output: { saved: true }, card: { type: "saved", name: a.name } }; }
       case "schedule_outfit": { if (!/^\d{4}-\d{2}-\d{2}$/.test(a.date)) throw new Error("date must be YYYY-MM-DD"); const id = await api.outfits.save({ name: a.name, items: owned(a.item_ids), source: "stylist" }); await api.calendar.schedule(id, a.date); return { output: { scheduled: a.date }, card: { type: "saved", name: a.name, date: a.date } }; }
       default: throw new Error("Unknown tool");
     }

@@ -3,7 +3,7 @@ export interface Place { name: string; latitude: number; longitude: number; coun
 
 // The place search only knows towns. For regions people name as destinations, use the town they usually mean.
 const REGIONS: Record<string, string> = {
-  goa: "Panaji", kashmir: "Srinagar", ladakh: "Leh", kerala: "Kochi", rajasthan: "Jaipur", sikkim: "Gangtok", meghalaya: "Shillong", himachal: "Shimla",
+  goa: "Panjim", panaji: "Panjim", kashmir: "Srinagar", ladakh: "Leh", kerala: "Kochi", rajasthan: "Jaipur", sikkim: "Gangtok", meghalaya: "Shillong", himachal: "Shimla",
   "himachal pradesh": "Shimla", uttarakhand: "Dehradun", kutch: "Bhuj", gujarat: "Ahmedabad", punjab: "Amritsar", assam: "Guwahati", coorg: "Madikeri",
 };
 const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
