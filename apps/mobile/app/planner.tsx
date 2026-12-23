@@ -1,0 +1,21 @@
+import { useAction, useApi, useItems, useLocale, useMe, useStyling } from "@drapemind/api-client";
+import { analyseGaps, countOutfits, parseShoppingRequest, RETAILERS, suggestPurchases, type Suggestion } from "@drapemind/recommendation-engine";
+import { OCCASION_LABELS, type Currency } from "@drapemind/shared-types";
+import { money, plural, translator } from "@drapemind/utilities";
+import { router } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
+import { useMemo, useState } from "react";
+import { View } from "react-native";
+import { Art } from "@/garment";
+import { Btn, Chip, Empty, fail, Field, H, Note, say, Screen, T } from "@/ui";
+const TRY = ["I have ₹5,000. What should I buy?", "A shirt that matches my black jeans", "Something for a wedding, ₹6,000"];
+export default function Planner() {
+  const api = useApi(), items = useItems(), ctx = useStyling(), me = useMe().data, t = translator(useLocale()), cur = (me?.profile.currency ?? "INR") as Currency, [text, setText] = useState(""), [asked, setAsked] = useState<string | null>(null), gaps = useMemo(() => (items.length >= 4 ? analyseGaps(items, ctx) : null), [items, ctx]);
+  const out = useMemo(() => { if (!asked) return null; const p = parseShoppingRequest(asked), budget = p.budget ?? me?.prefs.monthly_budget ?? null; return { budget, before: countOutfits(items, ctx.verdicts).count, list: suggestPurchases(items, ctx, { max: p.maxItems ?? (p.categories.length ? Math.min(2, p.categories.length + 1) : 4), budget, categories: p.categories, occasion: p.occasion }) }; }, [asked, items, ctx, me]);
+  const wish = useAction((s: Suggestion) => api.shop.wish({ name: s.name, category: s.category, colour_hex: s.colour.hex, target_price: s.targetPrice, currency: cur, priority: s.priority, reason: s.reason }), [["wishlist"]], { onSuccess: () => say("On your wishlist."), onError: fail });
+  if (!gaps) return <Screen title={t("planner")}><Empty title="We need to know what you own" action={<Btn onPress={() => router.push("/add")}>{t("addClothes")}</Btn>}>A plan only makes sense next to your wardrobe. Four pieces are enough to start.</Empty></Screen>;
+  const list = out?.list ?? gaps.suggestions, row = (s: Suggestion) => <View key={s.name} className="border-b border-line py-5"><View className="flex-row gap-4"><View className="h-28 w-24"><Art g={{ category: s.category, name: s.name, colours: [s.colour], pattern: "solid" }} /></View><View className="flex-1"><H className="text-xl leading-6">{s.name}</H><T className="mt-1">{s.reason}</T><T className="mt-1 text-sm text-muted">{s.fabric}{s.targetPrice ? `. Spend up to ${money(s.targetPrice, cur)}` : ""}</T></View></View><View className="mt-3 flex-row flex-wrap gap-2">{RETAILERS.map((r) => <Chip key={r.name} accessibilityRole="link" onPress={() => void WebBrowser.openBrowserAsync(r.url(s.name))}>{r.name}</Chip>)}<Chip onPress={() => wish.mutate(s)}>Wishlist</Chip></View></View>;
+  return <Screen title={t("planner")} note="Say what you have to spend, or what you are missing."><Field label="What do you need?" multiline maxLength={400} value={text} onChangeText={setText} placeholder={TRY[0]} /><View className="mb-4 flex-row flex-wrap gap-2">{TRY.map((q) => <Chip key={q} onPress={() => { setText(q); setAsked(q); }}>{q}</Chip>)}</View><Btn disabled={!text.trim()} onPress={() => setAsked(text.trim())}>Make a plan</Btn>
+    <View className="mt-10">{list.length === 0 || (!out && gaps.nothingNeeded) ? <Empty title={t("nothingNeeded")} action={<Btn onPress={() => router.push("/looks")}>{t("makeLooks")}</Btn>}>Your clothes already make {plural(gaps.outfits, "look")}. Nothing we would suggest adds enough to be worth it.</Empty> : <><H>{out ? `${plural(list.length, "piece")}${out.budget ? ` within ${money(out.budget, cur)}` : ""}` : "What would add the most"}</H><T className="mt-1 text-muted">{plural(out?.before ?? gaps.outfits, "look")} today{out ? `, ${out.before + list.reduce((s, x) => s + x.unlocks, 0)} with everything here` : ""}.</T>{list.map(row)}<T className="mt-3 text-sm text-muted">Shop links open a normal search. We do not check prices or stock, and we earn nothing from them.</T></>}</View>
+    {!out && gaps.missingOccasions.length > 0 && <Note>No full look yet for {gaps.missingOccasions.map((o) => OCCASION_LABELS[o].toLowerCase()).join(", ")}.</Note>}</Screen>;
+}

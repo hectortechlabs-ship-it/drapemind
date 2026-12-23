@@ -1,0 +1,10 @@
+{
+  "cli": { "version": ">=16.0.0", "appVersionSource": "remote" },
+  "build": {
+    "base": { "node": "22.13.0", "env": { "EXPO_PUBLIC_SUPABASE_URL": "https://ocffygcguqgbfjfndbgr.supabase.co", "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_yBnm1UpO8pbHANEZ14Xyxg_cudmV4aP" } },
+    "development": { "extends": "base", "developmentClient": true, "distribution": "internal" },
+    "preview": { "extends": "base", "distribution": "internal", "android": { "buildType": "apk" } },
+    "production": { "extends": "base", "autoIncrement": true }
+  },
+  "submit": { "production": {} }
+}

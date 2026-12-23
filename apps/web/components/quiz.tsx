@@ -2,13 +2,11 @@
 import { AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } from "framer-motion";
 import { Heart, Undo2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { QUIZ_LOOKS, type QuizLook } from "@drapemind/design-tokens";
-import type { Garment } from "@drapemind/shared-types";
+import { lookGarments, QUIZ_LOOKS, type QuizLook } from "@drapemind/design-tokens";
 import { OutfitBoard } from "./outfit";
 import { Button } from "./ui";
 
 export type Answer = { look_id: string; liked: boolean; favourite?: boolean };
-export const lookGarments = (l: QuizLook): Garment[] => l.pieces.map((p, i) => ({ id: `${l.id}-${i}`, name: p.name, category: p.category, colours: [{ hex: p.hex, name: "" }, ...(p.second ? [{ hex: p.second, name: "" }] : [])], pattern: p.pattern ?? "solid", formality: 3, warmth: 2, seasons: [], occasions: [], tags: l.tags, status: "available", favourite: false, wearCount: 0, lastWornOn: null, price: null, currency: "INR" }));
 /** Sixteen looks to swipe, tap or answer from the keyboard. */
 export function StyleQuiz({ onDone, busy }: { onDone: (a: Answer[]) => void; busy?: boolean }) {
   const [answers, setAnswers] = useState<Answer[]>([]), [dir, setDir] = useState(1), i = answers.length, look = QUIZ_LOOKS[i];

@@ -4,3 +4,6 @@ export * from "./outfits";
 export * from "./shopping";
 export * from "./planning";
 export * from "./sample";
+export * from "./pixels";
+export * from "./layout";
+export * from "./palette-guide";

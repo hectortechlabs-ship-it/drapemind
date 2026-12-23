@@ -3,11 +3,11 @@ import { ArrowDown, ArrowUp, Copy, Trash2, ZoomIn, ZoomOut } from "lucide-react"
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useAction, useApi, useItems, useLocale, useOutfits, useStyling } from "@drapemind/api-client";
-import { explain, scoreOutfit, slotOf } from "@drapemind/recommendation-engine";
+import { explain, flatLay, scoreOutfit, slotOf } from "@drapemind/recommendation-engine";
 import { CATEGORIES, OCCASION_LABELS, OCCASIONS, type Occasion, type Slot } from "@drapemind/shared-types";
 import { localDay, translator } from "@drapemind/utilities";
 import { Piece, usePieceUrl } from "@/components/garment";
-import { Breakdown, layout, SwingTag } from "@/components/outfit";
+import { Breakdown, SwingTag } from "@/components/outfit";
 import { Button, ButtonLink, cn, Dialog, Empty, Field, Input, PageHead, Select } from "@/components/ui";
 import { fail, say } from "@/lib/store";
 
@@ -18,11 +18,11 @@ export default function Page() { return <Suspense><Room /></Suspense>; }
 function Room() {
   const api = useApi(), items = useItems(), ctx = useStyling(), url = usePieceUrl(), t = translator(useLocale()), outfits = useOutfits().data, editing = useSearchParams().get("outfit"), box = useRef<HTMLDivElement>(null), drag = useRef<{ i: number; dx: number; dy: number } | null>(null);
   const [placed, setPlaced] = useState<Placed[]>([]), [sel, setSel] = useState<number | null>(null), [zoom, setZoom] = useState(1), [slot, setSlot] = useState<Slot>("top"), [occasion, setOccasion] = useState<Occasion>("casual"), [name, setName] = useState(""), [saving, setSaving] = useState(false), [id, setId] = useState<string | null>(null);
-  useEffect(() => { const o = editing && outfits?.find((x) => x.id === editing); if (!o || id) return; const mine = o.outfit_items.flatMap((i) => items.find((g) => g.id === i.item_id) ?? []), b = o.board as { placed?: Placed[] } | null, at = layout(mine); setId(o.id); setName(o.name); if (o.occasion) setOccasion(o.occasion as Occasion); setPlaced(b?.placed ?? mine.map((g) => { const p = at.get(g.id); return { id: g.id, x: p?.left ?? 30, y: p?.top ?? 30, w: p?.width ?? 30 }; })); }, [editing, outfits, items, id]);
+  useEffect(() => { const o = editing && outfits?.find((x) => x.id === editing); if (!o || id) return; const mine = o.outfit_items.flatMap((i) => items.find((g) => g.id === i.item_id) ?? []), b = o.board as { placed?: Placed[] } | null, at = flatLay(mine); setId(o.id); setName(o.name); if (o.occasion) setOccasion(o.occasion as Occasion); setPlaced(b?.placed ?? mine.map((g) => { const p = at.get(g.id); return { id: g.id, x: p?.left ?? 30, y: p?.top ?? 30, w: p?.width ?? 30 }; })); }, [editing, outfits, items, id]);
   const chosen = useMemo(() => [...new Set(placed.map((p) => p.id))].flatMap((i) => items.find((g) => g.id === i) ?? []), [placed, items]);
   const read = useMemo(() => { if (chosen.length < 2) return null; const r = { occasion, date: localDay() }, s = scoreOutfit(chosen, r, ctx); return { ...s, ...explain({ items: chosen, scores: s.scores }, r, ctx) }; }, [chosen, occasion, ctx]);
   const missing = NEED.filter(([, s]) => !chosen.some((g) => s.includes(slotOf(g)))).map(([n]) => n);
-  const add = (gid: string, x?: number, y?: number) => { const g = items.find((i) => i.id === gid); if (!g) return; const p = layout([...chosen, g]).get(gid) ?? { left: 30, top: 30, width: 26 }; setPlaced((l) => [...l, { id: gid, x: x ?? p.left, y: y ?? p.top, w: p.width }]); setSel(placed.length); };
+  const add = (gid: string, x?: number, y?: number) => { const g = items.find((i) => i.id === gid); if (!g) return; const p = flatLay([...chosen, g]).get(gid) ?? { left: 30, top: 30, width: 26 }; setPlaced((l) => [...l, { id: gid, x: x ?? p.left, y: y ?? p.top, w: p.width }]); setSel(placed.length); };
   const at = (e: { clientX: number; clientY: number }) => { const r = box.current!.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 100, ((e.clientY - r.top) / r.height) * 100] as const; };
   const change = (i: number, v: Partial<Placed>) => setPlaced((l) => l.map((p, n) => (n === i ? { ...p, ...v } : p)));
   const order = (d: 1 | -1) => { if (sel === null) return; const to = sel + d; if (to < 0 || to >= placed.length) return; const l = [...placed]; [l[sel], l[to]] = [l[to], l[sel]]; setPlaced(l); setSel(to); };

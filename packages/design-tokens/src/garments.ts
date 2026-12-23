@@ -1,4 +1,4 @@
-import type { Category, Pattern } from "@drapemind/shared-types";
+import type { Category, Garment, Pattern } from "@drapemind/shared-types";
 
 /**
  * Original flat-lay drawings on a 200 × 240 field. They stand in for a piece until it has a photo,
@@ -111,3 +111,5 @@ export const QUIZ_LOOKS: QuizLook[] = [
   q("bohemian", "Barefoot by sunset", [], ["dress", "dress", "#C98A5A", "floral", "#F5E5CC"], ["hat", "straw hat", "#D8BE8B"], ["jewellery", "necklace", "#3BB3B5"]),
   q("smart casual", "Always appropriate", [], ["shirt", "oxford", "#A9C4DE"], ["trousers", "chinos", "#CDBB9C"], ["footwear", "sneaker", "#F5F4F0"]),
 ];
+/** A quiz look as garments, ready to be laid out. */
+export const lookGarments = (l: QuizLook): Garment[] => l.pieces.map((p, i) => ({ id: `${l.id}-${i}`, name: p.name, category: p.category, colours: [{ hex: p.hex, name: "" }, ...(p.second ? [{ hex: p.second, name: "" }] : [])], pattern: p.pattern ?? "solid", formality: 3, warmth: 2, seasons: [], occasions: [], tags: l.tags, status: "available", favourite: false, wearCount: 0, lastWornOn: null, price: null, currency: "INR" }));

@@ -1,3 +1,5 @@
 packages: ["apps/*", "packages/*"]
 onlyBuiltDependencies: [supabase, esbuild, sharp, "@parcel/watcher", unrs-resolver]
-ignoredBuiltDependencies: [onnxruntime-node, protobufjs]
+ignoredBuiltDependencies: [onnxruntime-node, protobufjs, "@shopify/react-native-skia"]
+# One React for the whole repository: the version the Expo SDK expects.
+overrides: { react: 19.3.0, react-dom: 19.3.0 }
