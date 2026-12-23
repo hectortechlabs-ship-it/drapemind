@@ -1,3 +1,3 @@
 import type { MetadataRoute } from "next";
-const base = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+import { SITE as base } from "@/lib/site";
 export default function robots(): MetadataRoute.Robots { return { rules: { userAgent: "*", allow: "/", disallow: ["/app", "/onboarding", "/invite", "/auth"] }, sitemap: `${base}/sitemap.xml` }; }

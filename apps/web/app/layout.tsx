@@ -1,9 +1,10 @@
+import { SITE } from "@/lib/site";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(SITE),
   title: { default: "DrapeMind AI: own less, style more, shop smarter", template: "%s · DrapeMind" },
   description: "A private wardrobe that dresses you from the clothes you already own, and tells you honestly whether the next one is worth buying.",
   openGraph: { type: "website", siteName: "DrapeMind AI", title: "Own less. Style more. Shop smarter.", description: "Dress from the clothes you already own." },
