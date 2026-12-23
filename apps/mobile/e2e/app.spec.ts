@@ -25,3 +25,10 @@ test("a photo becomes a piece, and a purchase check gives an answer", async ({ p
   await choose("own"); await expect(page.getByText("Check the details")).toBeVisible({ timeout: 30_000 }); await expect(page.getByLabel("Name")).toHaveValue(/navy/i); await shot(page, "10-check"); await btn(page, "Hang it up").click(); await expect(page.getByText("It is on your rail.")).toBeVisible({ timeout: 20_000 });
   await choose("shop"); await expect(page.getByText("What is it?")).toBeVisible({ timeout: 30_000 }); await page.getByLabel(/^Price/).fill("1999"); await btn(page, "Should I buy it?").click(); await expect(page.getByLabel(/^Score \d+ out of 100/)).toBeVisible({ timeout: 20_000 }); await shot(page, "11-report"); await btn(page, "Skip it").click(); await expect(page.getByText(/Your wardrobe thanks you/)).toBeVisible(); expect(errors).toEqual([]);
 });
+test("the wardrobe opens without a connection, even with an expired session", async ({ page, context }) => {
+  await page.goto("/sign-in?new=1"); await page.getByLabel("Your name").fill("Isha"); await page.getByLabel("Email").fill(`o-${Date.now()}@example.com`); await page.getByLabel("Password").fill("a-long-password"); await btn(page, "Create account").click();
+  await expect(page.getByText("First, you")).toBeVisible({ timeout: 20_000 }); for (let i = 0; i < 3; i++) await btn(page, "Skip").click(); await btn(page, "Try it with a sample wardrobe").click(); await expect(btn(page, "Wear today")).toBeVisible({ timeout: 30_000 });
+  await page.goto("/wardrobe"); await expect(page.getByText("27 pieces")).toBeVisible(); await page.waitForTimeout(2000); // the copy on the phone is written once a second
+  await context.route(/\/(rest|auth|storage|functions)\/v1\//, (r) => r.abort()); await page.reload(); await expect(page.getByText("27 pieces")).toBeVisible();
+  await page.evaluate(() => { const v = JSON.parse(localStorage.getItem("drapemind-auth")!); v.expires_at = 1; localStorage.setItem("drapemind-auth", JSON.stringify(v)); }); await page.reload(); await expect(page.getByText("27 pieces")).toBeVisible({ timeout: 10_000 });
+});
