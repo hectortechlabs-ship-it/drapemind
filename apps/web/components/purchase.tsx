@@ -10,7 +10,7 @@ import { cn } from "./ui";
 
 /** The number counts up to the real score; the needle and the words arrive with it. */
 export function ScoreDial({ score, decision }: { score: number; decision: PurchaseReport["decision"] }) {
-  const still = useReducedMotion(), [n, setN] = useState(still ? score : 0), tone = DECISIONS[decision].tone;
+  const still = useReducedMotion(), [n, setN] = useState(0), tone = DECISIONS[decision].tone;
   useEffect(() => { if (still) return setN(score); const c = animate(0, score, { duration: 1.1, ease: [0.22, 0.9, 0.24, 1], onUpdate: (v) => setN(Math.round(v)) }); return () => c.stop(); }, [score, still]);
   const col = tone === "yes" ? "var(--sage-ink)" : tone === "maybe" ? "var(--gold-ink)" : "var(--rose-ink)";
   return <div className="relative w-full max-w-[19rem]" role="img" aria-label={`Wardrobe score ${score} out of 100. ${DECISIONS[decision].label}.`}><svg viewBox="0 0 200 118" className="w-full">{Array.from({ length: 51 }, (_, i) => { const a = Math.PI * (1 - i / 50), r = i % 5 ? 84 : 78, on = i * 2 <= n; return <line key={i} x1={100 + 92 * Math.cos(a)} y1={108 - 92 * Math.sin(a)} x2={100 + r * Math.cos(a)} y2={108 - r * Math.sin(a)} stroke={on ? col : "var(--line)"} strokeWidth={i % 5 ? 1.4 : 2.4} />; })}</svg><div className="absolute inset-x-0 bottom-0 text-center"><span className="font-serif text-[5.2rem] leading-[.85] tabular-nums">{n}</span></div></div>;

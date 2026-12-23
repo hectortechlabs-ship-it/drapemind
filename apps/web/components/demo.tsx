@@ -13,11 +13,13 @@ import { QUIZ_LOOKS } from "@drapemind/design-tokens";
 import { Bars } from "./charts";
 import { Button, Chip, cn } from "./ui";
 
-const CTX: EngineContext = { prefs: { ...EMPTY_PREFS, aesthetics: { "smart casual": 1, minimalist: 0.8, "old money": 0.6 } } };
+// A fixed day, so the server and the browser draw the same page.
+const DAY = "2026-01-15";
+const CTX: EngineContext = { today: DAY, prefs: { ...EMPTY_PREFS, aesthetics: { "smart casual": 1, minimalist: 0.8, "old money": 0.6 } } };
 const c = (name: string, category: Garment["category"], hex: string, colour: string, price: number, formality: number, tags: string[], x: object = {}) => asCandidate({ name, category, colours: [{ hex, name: colour }], pattern: "solid", formality, warmth: 2, price, tags, ...x } as never, `shop-${name}`);
 /** Invented products. The prices exist to show cost per wear and belong to no shop. */
 export const SHELF = [c("Olive linen shirt", "shirt", "#6B7040", "Olive", 1899, 2, ["smart casual", "casual"]), c("Another white shirt", "shirt", "#FFFFFF", "White", 1499, 3, ["smart casual", "minimalist"]), c("Neon party jacket", "jacket", "#D6FF00", "Lime", 3999, 2, ["party", "streetwear"]), c("Brown loafers", "footwear", "#6B4428", "Brown", 2799, 3, ["smart casual", "old money"], { name: "Brown loafers" })];
-const useSample = () => useMemo(() => sampleWardrobe(), []);
+const useSample = () => useMemo(() => sampleWardrobe(DAY), []);
 export function BuyDemo() {
   const mine = useSample(), [at, setAt] = useState(0), g = SHELF[at], r = useMemo(() => evaluatePurchase(g, mine, CTX), [g, mine]);
   return <div><ul className="grid grid-cols-4 gap-2 sm:gap-5" role="tablist" aria-label="Things to check">{SHELF.map((x, i) => <li key={x.id} role="presentation"><button type="button" role="tab" aria-selected={i === at} onClick={() => setAt(i)} className={cn("fabric block w-full border-b-[3px] bg-panel/50 p-2 text-left transition-colors sm:p-5", i === at ? "border-ink" : "border-transparent hover:bg-panel")}><GarmentArt g={x} className="h-24 w-full sm:h-40" /><span className="mt-2 block text-sm sm:text-base">{x.name}</span></button></li>)}</ul>

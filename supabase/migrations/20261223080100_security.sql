@@ -196,6 +196,7 @@ create policy own_read on public.support_tickets for select to authenticated usi
 create policy own_insert on public.support_tickets for insert to authenticated with check (owner_id = (select auth.uid()) and status = 'open');
 -- The public contact form: write only, always with a reply address, and capped so it cannot be flooded.
 create policy visitor_insert on public.support_tickets for insert to anon with check (owner_id is null and email ~ '^\S+@\S+\.\S+$' and char_length(email) <= 254 and status = 'open');
+grant insert (owner_id, email, subject, message) on public.support_tickets to anon;
 create function private.limit_visitor_tickets() returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   if new.owner_id is null and (select count(*) >= 40 from public.support_tickets where owner_id is null and created_at > now() - interval '1 hour') then raise exception 'TOO_MANY_MESSAGES'; end if;

@@ -11,7 +11,7 @@ import { ButtonLink } from "./ui";
  * off the rail and lays it out. The look and its score come from the same engine the app uses.
  */
 export function Hero({ look, score }: { look: Garment[]; score: number }) {
-  const root = useRef<HTMLDivElement>(null), board = useRef<HTMLDivElement>(null), spots = layout(look), rest = sampleWardrobe("2026-01-01").filter((g) => !look.some((l) => l.id === g.id) && !["belt", "watch", "bag"].includes(g.category));
+  const root = useRef<HTMLDivElement>(null), board = useRef<HTMLDivElement>(null), spots = layout(look), rest = sampleWardrobe("2026-01-15").filter((g) => !look.some((l) => l.id === g.id) && !["belt", "watch", "bag"].includes(g.category));
   // The chosen pieces hang between the others, as they would at home.
   const rail: Garment[] = []; rest.slice(0, 7).forEach((g, i) => { rail.push(g); if (look[i]) rail.push(look[i]); });
   useEffect(() => {

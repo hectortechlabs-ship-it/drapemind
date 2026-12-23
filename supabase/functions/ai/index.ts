@@ -68,6 +68,14 @@ async function stylist(uid: string, input: Input) {
   if (last.images?.length) await requireConsent(uid, "ai_photo_processing");
   const paid = last.role === "user";
   if (paid) await consume(uid, "stylist");
+  else {
+    // Follow-up steps are free, so they are tied to messages that were counted. Invented tool turns run out.
+    const day = new Date().toISOString().slice(0, 10);
+    const [{ data: used }, { count: steps }] = await Promise.all([
+      admin.from("usage_records").select("used").eq("owner_id", uid).eq("metric", "stylist").eq("period", day).maybeSingle(),
+      admin.from("ai_processing_jobs").select("id", { count: "exact", head: true }).eq("owner_id", uid).eq("kind", "stylist").gte("created_at", day)]);
+    if ((steps ?? 0) >= (used?.used ?? 0) * 11) throw new HttpError(402, "LIMIT_REACHED", "Please start with a new message.");
+  }
   const job = must(await admin.from("ai_processing_jobs").insert({ owner_id: uid, kind: "stylist", idempotency_key: crypto.randomUUID() }).select("id").single())!;
   try {
     const languages: Record<string, string> = { en: "English", hi: "Hindi", gu: "Gujarati" };

@@ -5,7 +5,7 @@ import { Hero } from "@/components/hero";
 import { ButtonLink } from "@/components/ui";
 import { PLANS, priceOf } from "@/lib/plans";
 export default function Landing() {
-  const look = generateOutfits(sampleWardrobe("2026-01-01"), { occasion: "date", count: 6, weather: { temperature: 24 }, accessories: false, allowRepeats: true }, { prefs: { ...EMPTY_PREFS, aesthetics: { "smart casual": 1, "old money": 1 } }, today: "2026-01-01" }).outfits.sort((a, b) => b.items.length - a.items.length)[0];
+  const look = generateOutfits(sampleWardrobe("2026-01-15"), { occasion: "date", count: 6, weather: { temperature: 24 }, accessories: false, allowRepeats: true }, { prefs: { ...EMPTY_PREFS, aesthetics: { "smart casual": 1, "old money": 1 } }, today: "2026-01-15" }).outfits.sort((a, b) => b.items.length - a.items.length)[0];
   return <><Hero look={look.items} score={look.score} />
     <section className="wrap pt-28"><div className="mb-14 grid gap-6 md:grid-cols-[1.3fr_1fr] md:items-end"><h2 className="display">Should I buy this?</h2><p className="max-w-md text-lg text-muted">Point your camera at anything in a shop. DrapeMind holds it up against everything you own and gives you a straight answer. Try four things on a sample wardrobe.</p></div><BuyDemo /><p className="mt-8 text-sm text-muted">Sample wardrobe, invented prices, real scoring.</p></section>
     <section className="mt-36 bg-sunken py-28"><div className="wrap"><h2 className="display mb-16 max-w-4xl">Where are you going today?</h2><DressDemo /></div></section>
