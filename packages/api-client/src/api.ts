@@ -1,6 +1,6 @@
 import type { Db, Insert, Json, Row, Update } from "@drapemind/database";
 import type { Category, Currency, Fit, Garment, ItemStatus, Occasion, Outfit, OutfitRequest, Pattern, Season, StylePrefs, Verdict, Weather } from "@drapemind/shared-types";
-import { colourName, EMPTY_PREFS, sampleWardrobe, slotOf, styleDna, type EngineContext, type StyleSignal } from "@drapemind/recommendation-engine";
+import { colourName, EMPTY_PREFS, learnTaste, sampleWardrobe, slotOf, styleDna, type EngineContext, type StyleSignal } from "@drapemind/recommendation-engine";
 import type { ItemInput } from "@drapemind/validation";
 import type { ToolCall, Turn } from "@drapemind/ai";
 
@@ -185,12 +185,16 @@ export function createApi(sb: Db) {
   }
 
   async function styling(): Promise<EngineContext> {
-    const [m, verdicts, feedback] = await Promise.all([me.load(), sb.from("clothing_compatibility").select("item_a,item_b,verdict"), sb.from("outfit_feedback").select("item_ids,rating").order("created_at", { ascending: false }).limit(150)]);
+    const [m, verdicts, feedback, owned] = await Promise.all([me.load(), sb.from("clothing_compatibility").select("item_a,item_b,verdict"), sb.from("outfit_feedback").select("item_ids,rating").order("created_at", { ascending: false }).limit(150),
+      sb.from("clothing_items").select("id,wear_count,clothing_colours(hex,position),clothing_tag_relations(clothing_tags(name))").eq("owner_id", await uid()).eq("is_demo", false).neq("status", "archived").order("wear_count", { ascending: false }).limit(500)]);
+    // Nobody is asked for their taste. It is read from their own clothes, and anything they did choose comes first.
+    const rated = check(feedback).map((f) => ({ itemIds: f.item_ids, rating: f.rating as 1 | -1 }));
+    const seen = learnTaste(check(owned).map((g) => ({ id: g.id, wearCount: g.wear_count, colours: [...g.clothing_colours].sort((a, b) => a.position - b.position), tags: g.clothing_tag_relations.flatMap((t) => (t.clothing_tags ? [t.clothing_tags.name] : [])) })), rated);
     const palette = ((m.colour?.palette ?? []) as { hex: string; role?: string }[]).map((c) => c.hex);
-    const picked = Object.fromEntries(m.prefs.aesthetics.map((a) => [a, 0.7])), learned = (m.style?.aesthetics ?? {}) as Record<string, number>;
+    const picked = Object.fromEntries(m.prefs.aesthetics.map((a) => [a, 0.7])), told = (m.style?.aesthetics ?? {}) as Record<string, number>, learned = Object.values(told).some((v) => v > 0) || m.prefs.aesthetics.length ? told : (seen.aesthetics as Record<string, number>);
     const merged = Object.fromEntries([...new Set([...Object.keys(picked), ...Object.keys(learned)])].map((k) => [k, Math.max(picked[k] ?? 0, learned[k] ?? 0)]));
-    const prefs: StylePrefs = { ...EMPTY_PREFS, aesthetics: merged, favouriteColours: m.prefs.favourite_colours, dislikedColours: m.prefs.disliked_colours, avoidMaterials: m.prefs.avoid_materials, preferredFit: m.prefs.preferred_fit, palette, avoidRepeatDays: m.prefs.avoid_repeat_days, monthlyBudget: m.prefs.monthly_budget, weights: m.prefs.scoring_weights as StylePrefs["weights"] };
-    return { prefs, verdicts: check(verdicts).map((v): Verdict => ({ a: v.item_a, b: v.item_b, verdict: v.verdict as 1 | -1 })), feedback: check(feedback).map((f) => ({ itemIds: f.item_ids, rating: f.rating as 1 | -1 })) };
+    const prefs: StylePrefs = { ...EMPTY_PREFS, aesthetics: merged, favouriteColours: m.prefs.favourite_colours.length ? m.prefs.favourite_colours : seen.colours, dislikedColours: m.prefs.disliked_colours, avoidMaterials: m.prefs.avoid_materials, preferredFit: m.prefs.preferred_fit, palette, avoidRepeatDays: m.prefs.avoid_repeat_days, monthlyBudget: m.prefs.monthly_budget, weights: m.prefs.scoring_weights as StylePrefs["weights"] };
+    return { prefs, verdicts: check(verdicts).map((v): Verdict => ({ a: v.item_a, b: v.item_b, verdict: v.verdict as 1 | -1 })), feedback: rated };
   }
 
   const shop = {

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { watch, withSamples } from "./helpers";
-const APP = ["", "/wardrobe", "/wardrobe/add", "/outfits", "/fitting-room", "/saved", "/recreate", "/try-on", "/shop", "/compare", "/gaps", "/planner", "/wishlist", "/calendar", "/travel", "/laundry", "/analytics", "/challenges", "/shared", "/stylist", "/profile", "/colours", "/style-dna", "/subscription", "/settings", "/help", "/notifications"].map((p) => "/app" + p);
+const APP = ["", "/wardrobe", "/wardrobe/add", "/outfits", "/fitting-room", "/saved", "/recreate", "/try-on", "/shop", "/compare", "/gaps", "/planner", "/wishlist", "/calendar", "/travel", "/laundry", "/analytics", "/challenges", "/shared", "/stylist", "/more", "/profile", "/colours", "/style-dna", "/subscription", "/settings", "/help", "/notifications"].map((p) => "/app" + p);
 const PUBLIC = ["/", "/features", "/how-it-works", "/demo", "/pricing", "/about", "/faq", "/contact", "/privacy", "/terms", "/login", "/signup", "/forgot"];
 const overflow = () => document.documentElement.scrollWidth - document.documentElement.clientWidth;
 test("every signed-in page opens cleanly and fits the screen @phone", async ({ page }, info) => {

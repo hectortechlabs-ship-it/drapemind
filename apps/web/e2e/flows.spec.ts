@@ -2,15 +2,24 @@ import { expect, test } from "@playwright/test";
 import { signUp, watch, withSamples } from "./helpers";
 const later = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
-test("a new person signs up, answers the quiz and reaches their wardrobe @phone", async ({ page }) => {
+test("a new person signs up without answering questions and gets an outfit @phone", async ({ page }) => {
   const errors = watch(page); await signUp(page); await page.goto("/onboarding");
-  await page.getByLabel("City").fill("Surat"); await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: "What do you like?" })).toBeVisible(); await page.getByRole("button", { name: "Minimalist" }).click(); await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: "What are the rules?" })).toBeVisible(); await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: "Your sizes" })).toBeVisible(); await page.getByRole("button", { name: "Skip this" }).click();
-  for (let i = 0; i < 16; i++) { await expect(page.getByText(`${i + 1} of 16`)).toBeVisible(); await page.getByRole("button", { name: i % 2 ? "Not for me" : "I like this", exact: true }).click(); }
-  await page.getByRole("button", { name: "See my Style DNA" }).click(); await expect(page.getByRole("heading", { name: "Your rail is ready" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /We do the rest/ })).toBeVisible(); await expect(page.locator("main input, main select, main textarea")).toHaveCount(0); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/welcome-${Date.now()}.png` });
   await page.getByRole("button", { name: /sample wardrobe/ }).click(); await expect(page).toHaveURL(/\/app$/); await expect(page.getByRole("button", { name: "Wear today" })).toBeVisible({ timeout: 20_000 }); expect(errors).toEqual([]);
+});
+test("the menu reaches outfits and every other tool @phone", async ({ page }, info) => {
+  await withSamples(page); const menu = page.getByRole("navigation", { name: info.project.name === "phone" ? "Quick" : "Main" }); await page.goto("/app"); await menu.getByRole("link", { name: "Outfits" }).click(); await expect(page).toHaveURL(/app\/outfits$/);
+  await menu.getByRole("link", { name: "More" }).click(); await expect(page.getByRole("link", { name: /^Drapa/ })).toBeVisible(); await expect(page.getByRole("link", { name: /^Wishlist/ })).toBeHidden(); await page.getByText("Extra tools").click(); await page.getByRole("link", { name: /^Wishlist/ }).click(); await expect(page).toHaveURL(/wishlist$/); await expect(menu.getByRole("link", { name: "More" })).toHaveAttribute("aria-current", "page");
+});
+test("On me joins the menu only when try-on is switched on @phone", async ({ page }, info) => {
+  let configured = false; await page.route("**/functions/v1/try-on", (r) => (r.request().method() === "POST" ? r.fulfill({ json: { configured }, headers: { "access-control-allow-origin": "*" } }) : r.continue()));
+  await withSamples(page); const menu = page.getByRole("navigation", { name: info.project.name === "phone" ? "Quick" : "Main" }), asked = page.waitForResponse((r) => r.url().includes("try-on") && r.request().method() === "POST"); await page.goto("/app"); await asked; await expect(menu.getByRole("link")).toHaveText(["Today", "Wardrobe", "Outfits", "More"]);
+  configured = true; await page.reload(); await expect(menu.getByRole("link")).toHaveText(["Today", "Wardrobe", "On me", "Outfits", "More"]); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}_onme.png` });
+});
+test("clothes added by hand need only a type, and style is learned from them", async ({ page }) => {
+  await signUp(page); const add = async (type: string, colour: string) => { await page.goto("/app/wardrobe/add"); await page.getByRole("tab", { name: "By hand" }).click(); await page.getByLabel("Type").selectOption(type); await page.getByRole("button", { name: `Main colour ${colour}`, exact: true }).click(); await page.getByRole("button", { name: "Add to wardrobe" }).click(); await expect(page.getByText("On the rail.")).toBeVisible({ timeout: 15_000 }); };
+  await add("blazer", "Navy"); await expect(page.getByRole("heading", { name: "Navy blazer" })).toBeVisible(); for (const [t, c] of [["blazer", "Maroon"], ["shirt", "Maroon"], ["trousers", "Black"], ["footwear", "Black"]]) await add(t, c);
+  await page.goto("/app/profile"); await expect(page.getByText(/^Smart casual, business casual/)).toBeVisible({ timeout: 15_000 }); await expect(page.locator("section").filter({ hasText: "Your style so far" }).getByText("Maroon")).toBeVisible(); await expect(page.getByText("Colours you love")).toBeHidden();
 });
 test("looks can be made, saved, scheduled and worn", async ({ page }) => {
   await withSamples(page); await page.goto("/app/outfits"); await page.getByLabel("Occasion").selectOption("office"); await page.getByRole("button", { name: "Make looks" }).last().click();
