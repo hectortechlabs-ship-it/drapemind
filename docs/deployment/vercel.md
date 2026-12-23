@@ -5,7 +5,7 @@ Two projects deploy from `main` on every push.
 | Project | Root directory | Address |
 |---|---|---|
 | `drapemind` | `apps/web` | https://drapemind.vercel.app |
-| `drapemind-admin` | `apps/admin` | https://drapemind-admin.vercel.app |
+| `drapemind-admin` | `apps/admin` | https://drapemind-admin-hectortechlabs-ship-it.vercel.app. Vercel asks for your Vercel sign-in first, then the dashboard asks for a staff sign-in |
 
 Both have `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Those two values are public by design. Never add a Supabase secret key, an AI key or a payment secret to Vercel. Nothing there needs one.
 
