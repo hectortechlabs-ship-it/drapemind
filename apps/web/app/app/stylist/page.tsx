@@ -3,7 +3,7 @@ import { ImagePlus, Mic, Send, Square, Trash2, Volume2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAction, useAiStatus, useApi, useForecast, useItems, useLocale, useMe, useStyling, stylistTools } from "@drapemind/api-client";
+import { useAction, useAiStatus, useApi, useForecast, useItems, useLoaded, useLocale, useStyling, stylistTools } from "@drapemind/api-client";
 import { runStylist, type Card, type Turn } from "@drapemind/ai";
 import { scoreOutfit } from "@drapemind/recommendation-engine";
 import type { Occasion } from "@drapemind/shared-types";
@@ -19,7 +19,7 @@ const ASK = ["What should I wear today?", "I have an interview tomorrow", "Dress
 const DOING: Record<string, string> = { search_wardrobe: "Looking through your wardrobe", get_profile: "Recalling your taste", generate_outfits: "Putting looks together", evaluate_purchase: "Checking it against your clothes", analyse_gaps: "Looking for what is missing", get_weather: "Checking the forecast", create_packing_list: "Packing a bag", save_outfit: "Saving the look", schedule_outfit: "Adding it to your calendar" };
 type Speech = { lang: string; interimResults: boolean; start(): void; stop(): void; onresult: (e: { results: { transcript: string }[][] }) => void; onend: () => void; onerror: () => void };
 export default function Stylist() {
-  const api = useApi(), qc = useQueryClient(), items = useItems(), ctx = useStyling(), me = useMe().data, locale = useLocale(), forecast = useForecast().data, ai = useAiStatus(), url = usePieceUrl();
+  const api = useApi(), qc = useQueryClient(), loaded = useLoaded(), locale = useLocale(), forecast = useForecast().data, ai = useAiStatus(), url = usePieceUrl();
   const [id, setId] = useState<string | null>(null), [text, setText] = useState(""), [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null), [step, setStep] = useState<string | null>(null), [pending, setPending] = useState<string | null>(null), [failed, setFailed] = useState<string | null>(null), [gone, setGone] = useState(false), [listening, setListening] = useState(false), rec = useRef<Speech | null>(null), end = useRef<HTMLDivElement>(null);
   const chats = useQuery({ queryKey: ["chats"], queryFn: api.chat.list }).data ?? [], messages = useQuery({ queryKey: ["chat", id], enabled: !!id, queryFn: () => api.chat.messages(id!) }).data ?? [];
   useEffect(() => { end.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [messages.length, pending, step]);
@@ -32,8 +32,9 @@ export default function Stylist() {
       if (!chat) { chat = await api.chat.start(q); setId(chat); }
       const history = (id ? messages : []).slice(-12).map((m): Turn => ({ role: m.role as "user", text: m.content })), images = pic ? [await toBase64(pic.blob)] : undefined; if (pic) await api.me.consent("ai_photo_processing", true);
       await api.chat.add(chat, "user", pic ? `${q}\n(with a photo)` : q); await qc.invalidateQueries({ queryKey: ["chat", chat] }); setPending(null);
-      const context = `Today is ${localDay()}. ${me?.profile.city ? `The person lives in ${me.profile.city}. ` : ""}They own ${items.length} pieces. Currency ${me?.profile.currency}.`;
-      const r = await runStylist({ turns: [...history, { role: "user", text: q, images }], call: (t) => api.services.stylist(t, context, locale), execute: stylistTools({ api, wardrobe: items, ctx, today: localDay(), city: me?.profile.city, forecast }), onStep: (n) => setStep(DOING[n] ?? "Thinking") });
+      const { items, ctx, me } = await loaded();
+      const context = `Today is ${localDay()}. ${me.profile.city ? `The person lives in ${me.profile.city}. ` : ""}They own ${items.length} pieces. Currency ${me.profile.currency}.`;
+      const r = await runStylist({ turns: [...history, { role: "user", text: q, images }], call: (t) => api.services.stylist(t, context, locale), execute: stylistTools({ api, wardrobe: items, ctx, today: localDay(), city: me.profile.city, forecast }), onStep: (n) => setStep(DOING[n] ?? "Thinking") });
       await api.chat.add(chat, "assistant", r.text, r.cards.length ? r.cards : null); await Promise.all([["chat", chat], ["chats"], ["outfits"], ["calendar"], ["entitlements"]].map((queryKey) => qc.invalidateQueries({ queryKey })));
     } catch (e) { setFailed(e instanceof Error ? e.message : "That did not work."); setText(q); } finally { setStep(null); setPending(null); }
   };

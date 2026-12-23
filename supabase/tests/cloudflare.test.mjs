@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fromChat, spentForToday, toChat } from "../functions/_shared/cloudflare.ts";
+import { firstObject, fromChat, spentForToday, toChat } from "../functions/_shared/cloudflare.ts";
 
 test("a photo goes as a data URL with the schema, and thinking is off", () => {
   const b = toChat({ system: "Look", schema: { type: "object" }, turns: [{ role: "user", text: "Read", images: [{ mime: "image/webp", data: "AAAA" }] }] }, "m");
@@ -24,6 +24,12 @@ test("answers are read with or without a code fence, and tool arguments as text 
   const r = fromChat(say({ content: null, tool_calls: [{ id: "a", function: { name: "t", arguments: '{"x":1}' } }, { id: "b", function: { name: "t", arguments: { x: 2 } } }] }), "m", false);
   assert.deepEqual(r.toolCalls.map((c) => c.args), [{ x: 1 }, { x: 2 }]);
   assert.equal(r.text, ""); assert.equal(r.inputTokens, 7);
+});
+test("two calls run together give the first", () => {
+  assert.deepEqual(firstObject('{"name":"a } b","x":{"y":1}}{"occasion":"wedding"}'), { name: "a } b", x: { y: 1 } });
+  assert.deepEqual(firstObject('{"q":"say \\"hi\\""}'), { q: 'say "hi"' });
+  assert.deepEqual(firstObject(""), {});
+  assert.throws(() => firstObject('{"a":'));
 });
 test("a spent free allowance is told apart from a busy service", () => {
   assert.ok(spentForToday('{"errors":[{"code":3036,"message":"You have used up your daily free allocation of 10,000 neurons."}]}'));
