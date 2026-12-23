@@ -7,3 +7,4 @@ export * from "./sample";
 export * from "./pixels";
 export * from "./layout";
 export * from "./palette-guide";
+export * from "./taste";

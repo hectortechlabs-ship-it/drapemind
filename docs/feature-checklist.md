@@ -6,7 +6,8 @@ Checked on 23 December 2026. **Works** means built and tested. **Needs a key** m
 |---|---|---|
 | Email sign-in, reset, deletion, data export | Works | Live site tried with an account confirmed by hand. The confirmation email itself was not |
 | Google, Apple, phone sign-in | Needs a key | Buttons appear once each is switched on |
-| Onboarding and swipe quiz | Works | |
+| Onboarding | Works | One screen and no questions on the web. The swipe quiz is optional, under Style DNA. The phone app still asks |
+| Style and favourite colours read from the clothes | Works | Needs five pieces of your own. Anything you choose yourself comes first |
 | Wardrobe: photos, many at once, by hand, search, collections, bulk edit | Works | Large bulk edit and collections are on the web |
 | Cutting out plain backgrounds, colours | Works | |
 | Cutting out busy backgrounds | Partly | Browser model and image worker are built. Neither was run with its real model |
