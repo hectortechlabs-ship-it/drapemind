@@ -20,6 +20,7 @@ async function post(url: string, headers: Record<string, string>, payload: unkno
   });
   if (!res.ok) {
     const detail = (await res.text()).slice(0, 400);
+    console.error("provider", res.status, detail); // the provider's own reason, such as a spent quota. It never contains the key
     if (res.status === 429) throw new HttpError(429, "PROVIDER_BUSY", "The AI service is busy. Please try again in a minute.");
     throw new Error(`Provider returned ${res.status}: ${detail}`);
   }
