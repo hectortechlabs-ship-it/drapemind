@@ -10,6 +10,7 @@ dist
 supabase/.temp
 supabase/.branches
 supabase/functions/.env
+apps/web/public/mediapipe
 test-results
 playwright-report
 __pycache__

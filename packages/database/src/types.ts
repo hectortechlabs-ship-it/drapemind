@@ -1005,14 +1005,14 @@ isOneToOne: true
                   ]
                 },"virtual_try_on_jobs": {
                   Row: {
-                    "attempts": number,"candidate_id": string | null,"created_at": string,"error": string | null,"id": string,"is_saved": boolean,"item_id": string | null,"owner_id": string,"person_path": string | null,"provider": string | null,"provider_job_id": string | null,"result_path": string | null,"status": Database["public"]['Enums']["job_status"],"updated_at": string
+                    "attempts": number,"candidate_id": string | null,"created_at": string,"error": string | null,"id": string,"is_saved": boolean,"item_id": string | null,"item_ids": string[],"look_key": string | null,"owner_id": string,"person_path": string | null,"provider": string | null,"provider_job_id": string | null,"result_path": string | null,"status": Database["public"]['Enums']["job_status"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attempts"?: number,"candidate_id"?: string | null,"created_at"?: string,"error"?: string | null,"id"?: string,"is_saved"?: boolean,"item_id"?: string | null,"owner_id": string,"person_path"?: string | null,"provider"?: string | null,"provider_job_id"?: string | null,"result_path"?: string | null,"status"?: Database["public"]['Enums']["job_status"],"updated_at"?: string
+                    "attempts"?: number,"candidate_id"?: string | null,"created_at"?: string,"error"?: string | null,"id"?: string,"is_saved"?: boolean,"item_id"?: string | null,"item_ids"?: string[],"look_key"?: string | null,"owner_id": string,"person_path"?: string | null,"provider"?: string | null,"provider_job_id"?: string | null,"result_path"?: string | null,"status"?: Database["public"]['Enums']["job_status"],"updated_at"?: string
                   }
                   Update: {
-                    "attempts"?: number,"candidate_id"?: string | null,"created_at"?: string,"error"?: string | null,"id"?: string,"is_saved"?: boolean,"item_id"?: string | null,"owner_id"?: string,"person_path"?: string | null,"provider"?: string | null,"provider_job_id"?: string | null,"result_path"?: string | null,"status"?: Database["public"]['Enums']["job_status"],"updated_at"?: string
+                    "attempts"?: number,"candidate_id"?: string | null,"created_at"?: string,"error"?: string | null,"id"?: string,"is_saved"?: boolean,"item_id"?: string | null,"item_ids"?: string[],"look_key"?: string | null,"owner_id"?: string,"person_path"?: string | null,"provider"?: string | null,"provider_job_id"?: string | null,"result_path"?: string | null,"status"?: Database["public"]['Enums']["job_status"],"updated_at"?: string
                   }
                   Relationships: [
                     {

@@ -15,7 +15,7 @@ What do I wear today? What suits me? What am I missing? Is this worth buying? Wh
 5. Guesses about fabric, brand or fit are shown as guesses, and the person confirms them.
 6. No invented prices, ratings, stock or product links. Retailer links are labelled searches.
 7. Colour guidance is about clothes. It never ranks skin or guesses ethnicity.
-8. Photos are private by default. Selfies are not stored. Try-on photos are deleted within a day.
+8. Photos are private by default. Selfies are not stored. The photo used to show outfits stays until its owner deletes it, with every picture made from it.
 9. Something that is not connected says so.
 
 ## Outfit score
@@ -35,6 +35,6 @@ Counts new complete outfits (valid outfits with the piece, minus valid outfits w
 | Photos recognised a day | 10 | 60 | 150 |
 | Messages to Drapa a day | 10 | 60 | 200 |
 | Colour readings a month | 1 | 10 | 30 |
-| Try-ons a month | 0 | 0 | 20 |
+| Outfits on your photo a day | 8 | 15 | 25 |
 
 Prices and limits live in the `plans` table and are edited in the staff dashboard. The database and server functions enforce them.

@@ -13,7 +13,7 @@ Clients use Supabase directly. Tables are read and written through `packages/api
 | | `{action:"cutout", images:[{mime,data}]}` | `{mime, data}`. Needs the image worker and consent |
 | | `{action:"stylist", turns, context, language}` | `{text, toolCalls}` |
 | `weather` | `{city}` or `{latitude, longitude}` | Current weather and daily forecast, cached |
-| `try-on` | `{action:"status"\|"create"\|"poll", ...}` | The job. Needs consent |
+| `try-on` | `{action:"status"\|"create"\|"forget", ...}` | The finished picture. Needs consent. `forget` deletes the photo and all pictures |
 | `billing` | `{action:"status"\|"checkout"\|"cancel", plan, provider}` | Checkout details |
 | `account` | `{action:"delete", confirm:"DELETE"}` | Removes photos, rows and the sign-in |
 | `billing-webhook` | Sent by Razorpay or Stripe | Signature checked, each event applied once |

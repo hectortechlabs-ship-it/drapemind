@@ -15,7 +15,7 @@ jobs:
       - run: pnpm lint --quiet
       - run: pnpm typecheck
       - run: pnpm test
-      - run: node --test supabase/tests/cloudflare.test.mjs supabase/tests/places.test.mjs
+      - run: node --test supabase/tests/cloudflare.test.mjs supabase/tests/places.test.mjs supabase/tests/flux.test.mjs
       - name: Bundle the mobile app for Android and iOS
         run: npx expo export -p android -p ios --output-dir /tmp/native
         working-directory: apps/mobile
@@ -28,7 +28,7 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - name: Values for the stand-in providers used by the tests
-        run: printf 'OPENAI_API_KEY=local-test\nOPENAI_BASE_URL=http://host.docker.internal:8099\nRAZORPAY_WEBHOOK_SECRET=rzp_test_hook\nSTRIPE_WEBHOOK_SECRET=whsec_test\nCUTOUT_URL=http://host.docker.internal:8099\nCUTOUT_TOKEN=cutout-test\n' > supabase/functions/.env
+        run: printf 'OPENAI_API_KEY=local-test\nOPENAI_BASE_URL=http://host.docker.internal:8099\nAI_PROVIDER=openai\nCLOUDFLARE_ACCOUNT_ID=local-test\nCLOUDFLARE_API_TOKEN=local-test\nCLOUDFLARE_BASE_URL=http://host.docker.internal:8098\nRAZORPAY_WEBHOOK_SECRET=rzp_test_hook\nSTRIPE_WEBHOOK_SECRET=whsec_test\nCUTOUT_URL=http://host.docker.internal:8099\nCUTOUT_TOKEN=cutout-test\n' > supabase/functions/.env
       - run: npx supabase start -x studio,logflare,vector,imgproxy,supavisor,mailpit
       - run: npx supabase test db
       - name: Public key of the local stack

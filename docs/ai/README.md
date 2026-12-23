@@ -11,7 +11,7 @@
 | Care labels, receipts, inspiration photos | Cloudflare Workers AI | Says not available |
 | Drapa | Cloudflare Workers AI | Says not on duty |
 | Colour from a selfie | Cloudflare Workers AI | People choose their undertone by hand |
-| Try-on | FASHN | Says not available |
+| Outfits on your photo | FLUX.2 klein 4B on Cloudflare Workers AI, then face matching in the browser | Says not switched on |
 
 ## The free setup
 
@@ -22,6 +22,12 @@
 3. In Supabase, under Edge Functions, Secrets, save them as `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 
 Stay on the Workers Free plan. On Workers Paid, use above the allowance is billed.
+
+## Outfits on a photo
+
+The page sends one reduced photo of the person and up to three pictures of clothes to `@cf/black-forest-labs/flux-2-klein-4b` ([Apache 2.0](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B)). Measured on 23 December 2026: 118 to 123 neurons and about 3 seconds a picture, so the free day holds about 80 pictures for everyone together, less whatever photo recognition and Drapa use. Each person gets 8 a day on Free. A picture is stored for 30 days, so looking at it again uses nothing.
+
+The model redraws faces as somebody similar. `apps/web/lib/pose.ts` finds the face in both pictures in the browser and lays the real one back. Cloudflare's safety filter refuses some harmless photos (one of five test photos, every time). The page then suggests another photo.
 
 ## Other providers
 
