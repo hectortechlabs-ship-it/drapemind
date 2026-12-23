@@ -1,0 +1,22 @@
+@import "tailwindcss";
+@import "@fontsource-variable/bodoni-moda";
+@import "@fontsource-variable/instrument-sans";
+:root { --bg:#F8F7F4; --surface:#FFFFFF; --sunken:#F0ECE5; --ink:#191919; --muted:#65605A; --line:#DDD5CA; --gold:#C7A66B; --gold-ink:#7D5F28; --sage-ink:#4C5E43; --rose-ink:#8A4A40; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --bg:#151413; --surface:#1E1C1A; --sunken:#100F0E; --ink:#F3EFE8; --muted:#A8A097; --line:#35312C; --gold-ink:#D9BC87; --sage-ink:#B7C6AE; --rose-ink:#E5B9B0; color-scheme: dark; } }
+@theme inline { --color-bg:var(--bg); --color-surface:var(--surface); --color-sunken:var(--sunken); --color-ink:var(--ink); --color-muted:var(--muted); --color-line:var(--line); --color-gold:var(--gold); --color-gold-ink:var(--gold-ink); --color-sage-ink:var(--sage-ink); --color-rose-ink:var(--rose-ink);
+  --font-serif:"Bodoni Moda Variable",Didot,serif; --font-sans:"Instrument Sans Variable",system-ui,sans-serif; }
+@layer base {
+  * { border-color: var(--line); }
+  body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+  h1,h2 { font-family: var(--font-serif); font-weight: 420; letter-spacing: -.018em; line-height: 1.08; }
+  button { cursor: pointer; } button:disabled { cursor: not-allowed; opacity: .5; }
+  :focus-visible { outline: 2px solid var(--gold-ink); outline-offset: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-weight: 500; color: var(--muted); padding: .5rem 1rem .5rem 0; border-bottom: 1px solid var(--ink); white-space: nowrap; }
+  td { padding: .65rem 1rem .65rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+}
+@layer components {
+  .control { width: 100%; min-height: 2.75rem; border: 1px solid var(--line); background: var(--surface); padding: .5rem .75rem; }
+  .btn { min-height: 2.75rem; padding: 0 1.1rem; background: var(--ink); color: var(--bg); font-weight: 500; white-space: nowrap; }
+  .btn-line { min-height: 2.5rem; padding: 0 .9rem; border: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); white-space: nowrap; }
+}
