@@ -106,7 +106,18 @@ const cloudflare: Provider = {
   async generate(r, key) {
     const model = Deno.env.get("CLOUDFLARE_MODEL") ?? "@cf/google/gemma-4-26b-a4b-it";
     const account = Deno.env.get("CLOUDFLARE_ACCOUNT_ID")!.trim();
-    const d = await post(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/v1/chat/completions`, { Authorization: `Bearer ${key.trim()}` }, toChat(r, model));
+    const token = key.trim(), headers = { Authorization: `Bearer ${token}` };
+    const d = await post(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/v1/chat/completions`, headers, toChat(r, model)).catch(async (e) => {
+      // A refused key is a set-up mistake. Log what is wrong with it, never the value.
+      if (/returned 40[0134]/.test(String(e))) {
+        const valid = (path: string) => fetch(`https://api.cloudflare.com/client/v4/${path}/tokens/verify`, { headers, signal: AbortSignal.timeout(10_000) }).then((x) => x.status, () => "no answer");
+        console.error("cloudflare set-up", JSON.stringify({
+          accountIdLooksRight: /^[0-9a-f]{32}$/.test(account), accountIdLength: account.length, tokenLength: token.length, tokenLooksLikeAnAccountId: /^[0-9a-f]{32}$/.test(token),
+          tokenHasOddCharacters: /[^A-Za-z0-9_-]/.test(token), userTokenCheck: await valid("user"), accountTokenCheck: await valid(`accounts/${account}`),
+        }));
+      }
+      throw e;
+    });
     const reply = fromChat(d, model, !!r.schema);
     if (!reply.text && !reply.toolCalls.length) throw new HttpError(422, "NO_ANSWER", "The AI could not work with that. Try a different photo or wording.");
     return reply;
