@@ -1,6 +1,6 @@
 # Database design
 
-Three migrations: `schema`, `security`, `storage_jobs_catalog`. 54 tables, all with row level security.
+Four migrations: `schema`, `security`, `storage_jobs_catalog`, `maintenance_timeout`. 54 tables, all with row level security.
 
 ## Rules
 
