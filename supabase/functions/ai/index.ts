@@ -4,22 +4,46 @@ import { PROMPTS, SCHEMAS, STYLIST, TOOLS } from "./contracts.ts";
 
 type Image = { mime: string; data: string };
 type Input = { action: string; images?: Image[]; turns?: Turn[]; context?: string; language?: string };
+// The optional image worker in services/image-processing. Its address is ours, never something a caller sends.
+const WORKER = Deno.env.get("CUTOUT_URL") && Deno.env.get("CUTOUT_TOKEN") ? { url: Deno.env.get("CUTOUT_URL")!.replace(/\/$/, ""), token: Deno.env.get("CUTOUT_TOKEN")! } : null;
 const VISION = ["wardrobe", "candidate", "inspiration", "receipt", "care_label", "colour"];
 
 serve(async (req) => {
   const user = await requireUser(req);
   const input = await body<Input>(req, 12_000_000);
-  if (input.action === "status") return { providers: configured() };
-  if (!configured().length) throw new HttpError(503, "NOT_CONFIGURED", "The AI service has not been set up yet.");
+  if (input.action === "status") return { providers: configured(), cutout: !!WORKER };
+  if (input.action !== "cutout" && !configured().length) throw new HttpError(503, "NOT_CONFIGURED", "The AI service has not been set up yet.");
 
   const since = new Date(Date.now() - 60_000).toISOString();
   const { count } = await admin.from("ai_processing_jobs").select("id", { count: "exact", head: true }).eq("owner_id", user.id).gte("created_at", since);
   if ((count ?? 0) >= 20) throw new HttpError(429, "SLOW_DOWN", "That is a lot at once. Please wait a minute.");
 
+  if (input.action === "cutout") return await cutout(user.id, input);
   if (input.action === "stylist") return await stylist(user.id, input);
   if (!VISION.includes(input.action)) throw new HttpError(400, "BAD_ACTION", "Unknown action.");
   return await vision(user.id, input);
 });
+
+async function cutout(uid: string, input: Input) {
+  if (!WORKER) throw new HttpError(503, "NOT_CONFIGURED", "The cutout service has not been set up yet.");
+  await requireFlag("vision");
+  const image = input.images?.[0];
+  if (!image || !/^image\/(jpeg|png|webp)$/.test(image.mime) || !/^[A-Za-z0-9+/=]+$/.test(image.data)) throw new HttpError(400, "BAD_IMAGE", "Please use a JPEG, PNG or WebP photo.");
+  await requireConsent(uid, "ai_photo_processing");
+  const { count } = await admin.from("ai_processing_jobs").select("id", { count: "exact", head: true }).eq("owner_id", uid).eq("kind", "cutout").gte("created_at", new Date(Date.now() - 864e5).toISOString());
+  if ((count ?? 0) >= 60) throw new HttpError(402, "LIMIT_REACHED", "That is every cutout for today. The original photo is kept.");
+  const job = must(await admin.from("ai_processing_jobs").insert({ owner_id: uid, kind: "cutout", idempotency_key: crypto.randomUUID(), provider: "image-worker" }).select("id").single())!;
+  const done = (status: string, error: string | null = null) => admin.from("ai_processing_jobs").update({ status, error, finished_at: new Date().toISOString() }).eq("id", job.id);
+  try {
+    const res = await fetch(`${WORKER.url}/v1/cutout`, { method: "POST", signal: AbortSignal.timeout(60_000), headers: { Authorization: `Bearer ${WORKER.token}`, "Content-Type": image.mime }, body: Uint8Array.from(atob(image.data), (c) => c.charCodeAt(0)) });
+    if (!res.ok) throw new Error(`worker ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    const out = await res.json() as Image; await done("completed");
+    return { mime: out.mime, data: out.data };
+  } catch (e) {
+    await done("failed", String(e).slice(0, 500));
+    throw new HttpError(502, "PROVIDER_ERROR", "The background could not be removed. The original photo is kept.");
+  }
+}
 
 async function vision(uid: string, input: Input) {
   await requireFlag("vision");

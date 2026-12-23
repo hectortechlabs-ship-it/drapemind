@@ -1,7 +1,7 @@
 "use client";
 import { ImagePlus, Mic, Send, Square, Trash2, Volume2 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAction, useAiStatus, useApi, useForecast, useItems, useLocale, useMe, useStyling, stylistTools } from "@drapemind/api-client";
 import { runStylist, type Card, type Turn } from "@drapemind/ai";

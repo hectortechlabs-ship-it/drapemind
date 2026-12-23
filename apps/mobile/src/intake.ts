@@ -17,13 +17,15 @@ export async function shrink(uri: string, max: number, quality = 0.82) {
 }
 export interface Draft { photo: string; cutout: string | null; preview: string; initial: Partial<ItemInput>; guess: string | null; confidence: number | null; note: string | null }
 /** Photo to draft: tidy, recognise when a service is connected, cut out, read colours. The person always checks it. */
-export async function intake(uri: string, cloud: boolean, action: "wardrobe" | "candidate", step: (s: string) => void): Promise<Draft> {
+export async function intake(uri: string, cloud: { recognise: boolean; cutout: boolean }, action: "wardrobe" | "candidate", step: (s: string) => void): Promise<Draft> {
   step("Tidying the photo"); const photo = await shrink(uri, 1400);
   let found: ReturnType<typeof detection.parse>["items"][number] | undefined, note: string | null = null;
-  if (cloud) try { step("Recognising it"); const small = await shrink(uri, 1024, 0.8), all = detection.parse(await api.services.vision(action, [{ mime: "image/webp", data: small.base64 }])).items; found = all[0]; if (all.length > 1) note = `We saw ${all.length} pieces and used the clearest one. Photograph the others separately.`; } catch (e) { note = e instanceof Error ? e.message : null; }
+  if (cloud.recognise) try { step("Recognising it"); const small = await shrink(uri, 1024, 0.8), all = detection.parse(await api.services.vision(action, [{ mime: "image/webp", data: small.base64 }])).items; found = all[0]; if (all.length > 1) note = `We saw ${all.length} pieces and used the clearest one. Photograph the others separately.`; } catch (e) { note = e instanceof Error ? e.message : null; }
   step("Cutting it out"); await new Promise((r) => setTimeout(r, 30));
-  const px = await shrink(uri, 640, 0.95).then((s) => readPixels(s.base64)).catch(() => null), mask = px && plainCutout(px), cut = px && mask ? cutPixels(px, mask) : null, cutout = cut ? await encode(cut) : null;
-  step("Reading the colours"); const seen = px ? dominantColours(cut ?? px).map(({ hex, name }) => ({ hex, name })) : [], colours = seen.length ? seen : [{ hex: "#808285", name: "Grey" }];
+  const px = await shrink(uri, 640, 0.95).then((s) => readPixels(s.base64)).catch(() => null), mask = px && plainCutout(px), cut = px && mask ? cutPixels(px, mask) : null, own = cut ? await encode(cut) : null;
+  // A busy background needs the image worker, when there is one and the person allows it. Otherwise the plain photo is kept.
+  const remote = !own && cloud.cutout ? await api.services.cutout({ mime: "image/webp", data: photo.base64 }).catch(() => null) : null, cutout = own ?? remote?.data ?? null;
+  step("Reading the colours"); const base = cut ?? (remote ? await readPixels(remote.data).catch(() => px) : px), seen = base ? dominantColours(base).map(({ hex, name }) => ({ hex, name })) : [], colours = seen.length ? seen : [{ hex: "#808285", name: "Grey" }];
   const { guess = null, ...rest } = found ? draftFrom(found) : { guess: null };
   return { photo: photo.base64, cutout, preview: `data:image/webp;base64,${cutout ?? photo.base64}`, initial: { ...rest, colours: (rest as Partial<ItemInput>).colours?.length ? (rest as Partial<ItemInput>).colours : colours }, guess, confidence: found?.confidence ?? null, note };
 }

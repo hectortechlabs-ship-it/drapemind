@@ -20,7 +20,7 @@ import { Btn, cx, Empty, fail, IconBtn, Note, say, Screen, T } from "@/ui";
 
 type Mode = "own" | "shop";
 export default function Add() {
-  const wanted = useLocalSearchParams<{ mode?: string }>().mode, api = useApi(), items = useItems(), ctx = useStyling(), currency = (useMe().data?.profile.currency ?? "INR") as "INR", service = !!useAiStatus().data?.providers.length, consents = useQuery({ queryKey: ["consents"], queryFn: api.me.consents }).data ?? {}, allowed = !!consents.ai_photo_processing, cloud = service && allowed;
+  const wanted = useLocalSearchParams<{ mode?: string }>().mode, api = useApi(), items = useItems(), ctx = useStyling(), currency = (useMe().data?.profile.currency ?? "INR") as "INR", ai = useAiStatus().data, service = !!ai && (ai.providers.length > 0 || ai.cutout), consents = useQuery({ queryKey: ["consents"], queryFn: api.me.consents }).data ?? {}, allowed = !!consents.ai_photo_processing, cloud = { recognise: !!ai?.providers.length && allowed, cutout: !!ai?.cutout && allowed };
   const consent = useAction((v: boolean) => api.me.consent("ai_photo_processing", v), [["consents"]], { onError: fail });
   const [mode, setMode] = useState<Mode>("own"), [draft, setDraft] = useState<Draft | null>(null), [manual, setManual] = useState(false), [step, setStep] = useState(""), [done, setDone] = useState<{ id: string; input: ItemInput } | null>(null);
   useEffect(() => { if (wanted === "shop" || wanted === "own") setMode(wanted); }, [wanted]);
@@ -41,9 +41,9 @@ export default function Add() {
     return <Screen back={false} title={mode === "own" ? "Check the details" : "What is it?"} action={<Btn kind="quiet" onPress={reset}>Start again</Btn>}>{draft && <><View className="mb-5 h-64 bg-panel/50"><Image source={{ uri: draft.preview }} contentFit="contain" style={{ flex: 1 }} accessibilityLabel="Your photo" /></View>{draft.note && <Note tone="rose">{draft.note}</Note>}{draft.confidence !== null && draft.confidence < 0.6 && <Note>We are not sure about this one. Please check each detail.</Note>}{!draft.cutout && <Note>The background was too busy to cut out, so the photo stays as it is. A plain wall or bed sheet works best.</Note>}</>}
       <ItemForm key={draft ? draft.photo.length : "m"} shop={mode === "shop"} initial={{ ...draft?.initial, currency }} guess={draft?.guess} busy={save.isPending || check.isPending} submit={mode === "own" ? "Hang it up" : "Should I buy it?"} onSubmit={(v) => (mode === "own" ? save.mutate(v) : check.mutate(v))} /></Screen>;
   }
-  return <Capture mode={mode} setMode={setMode} onPhoto={(u) => void use(u)} onManual={() => setManual(true)} ai={service ? { on: allowed, set: (v) => consent.mutate(v) } : null} />;
+  return <Capture mode={mode} setMode={setMode} onPhoto={(u) => void use(u)} onManual={() => setManual(true)} consent={service ? { on: allowed, set: (v) => consent.mutate(v) } : null} />;
 }
-function Capture({ mode, setMode, onPhoto, onManual, ai }: { ai: { on: boolean; set: (v: boolean) => void } | null; mode: Mode; setMode: (m: Mode) => void; onPhoto: (uri: string) => void; onManual: () => void }) {
+function Capture({ mode, setMode, onPhoto, onManual, consent: ai }: { consent: { on: boolean; set: (v: boolean) => void } | null; mode: Mode; setMode: (m: Mode) => void; onPhoto: (uri: string) => void; onManual: () => void }) {
   const [perm, ask] = useCameraPermissions(), focused = useIsFocused(), cam = useRef<CameraView>(null), [ready, setReady] = useState(false), [torch, setTorch] = useState(false), [busy, setBusy] = useState(false);
   const shoot = async () => { if (!ready || busy) return; setBusy(true); try { const p = await cam.current!.takePictureAsync({ quality: 0.9 }); if (p) onPhoto(p.uri); } catch (e) { fail(e); } finally { setBusy(false); } };
   const pick = async () => { try { const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1 }); if (!r.canceled) onPhoto(r.assets[0].uri); } catch (e) { fail(e); } };

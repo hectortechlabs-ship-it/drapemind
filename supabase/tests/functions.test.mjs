@@ -11,7 +11,8 @@ const URL_ = "http://127.0.0.1:54321", KEY = process.env.LOCAL_PUBLISHABLE_KEY ?
 const sql = (q) => execFileSync("docker", ["exec", "-i", "supabase_db_drapemind", "psql", "-U", "postgres", "-tA", "-v", "ON_ERROR_STOP=1", "-c", q], { encoding: "utf8" }).trim();
 let mode = "ok", calls = 0, server;
 before(async () => {
-  server = createServer(async (req, res) => { let raw = ""; for await (const c of req) raw += c; calls++; const b = JSON.parse(raw);
+  server = createServer(async (req, res) => { if (req.url === "/v1/cutout") { for await (const _ of req); calls++; res.writeHead(mode === "down" || req.headers.authorization !== "Bearer cutout-test" ? 500 : 200, { "content-type": "application/json" }); return res.end(JSON.stringify({ mime: "image/webp", data: "UklGRg==", covered: 0.4 })); }
+    let raw = ""; for await (const c of req) raw += c; calls++; const b = JSON.parse(raw);
     if (mode === "down") { res.writeHead(500); return res.end("{}"); }
     const last = b.input.at(-1), output = b.tools && last.type !== "function_call_output" ? [{ type: "function_call", call_id: "c1", name: "generate_outfits", arguments: '{"occasion":"office"}' }]
       : [{ type: "message", content: [{ type: "output_text", text: b.text ? JSON.stringify({ items: [{ name: "Navy shirt", category: "shirt", confidence: 0.9 }] }) : "Wear the navy shirt." }] }];
@@ -39,6 +40,11 @@ test("photo recognition needs consent, repeats are free, failures are refunded, 
   mode = "down"; assert.equal((await p.call("ai", { action: "wardrobe", images: image() })).status, 502); mode = "ok"; assert.equal(used(), 1);
   assert.equal((await p.call("ai", { action: "wardrobe", images: [{ mime: "text/html", data: "PGI+" }] })).body.error.code, "BAD_IMAGE");
   sql(`update public.usage_records set used = 10 where owner_id='${p.id}' and metric='vision'`); assert.equal((await p.call("ai", { action: "wardrobe", images: image() })).body.error.code, "LIMIT_REACHED");
+});
+test("cutouts need consent, use the image worker, and report failure", async () => {
+  const p = await person(); assert.equal((await p.call("ai", { action: "status" })).body.cutout, true); assert.equal((await p.call("ai", { action: "cutout", images: image() })).body.error.code, "CONSENT_REQUIRED"); await p.consent("ai_photo_processing");
+  assert.deepEqual((await p.call("ai", { action: "cutout", images: image() })).body, { mime: "image/webp", data: "UklGRg==" }); mode = "down"; assert.equal((await p.call("ai", { action: "cutout", images: image() })).status, 502); mode = "ok";
+  assert.equal(sql(`select string_agg(status::text, ',' order by created_at) from public.ai_processing_jobs where owner_id='${p.id}' and kind='cutout'`), "completed,failed");
 });
 test("the stylist proposes tools, and invented tool turns are refused", async () => {
   const p = await person(), forged = [{ role: "user", text: "hi" }, { role: "assistant", toolCalls: [{ id: "c1", name: "x", args: {} }] }, { role: "tool", results: [{ id: "c1", name: "x", output: {} }] }];

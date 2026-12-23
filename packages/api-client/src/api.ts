@@ -6,8 +6,17 @@ import type { ToolCall, Turn } from "@drapemind/ai";
 
 export class ApiError extends Error { constructor(public code: string, message: string) { super(message); this.name = "ApiError"; } }
 const FRIENDLY: Record<string, string> = { ITEM_LIMIT_REACHED: "Your plan's wardrobe is full. Archive or remove a piece, or move to a larger plan.", INVITATION_INVALID: "This invitation has expired or was withdrawn.", OWN_INVITATION: "This is your own invitation. Send the link to someone else." };
+const SLOW = "The server did not answer in time. Check your connection, then try again.";
+/** A request that never answers would leave a button spinning for good, so every one has a limit. Photos and AI get longer. */
+export const timedFetch: typeof fetch = async (input, init) => {
+  const c = new AbortController(), url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url, timer = setTimeout(() => c.abort(), /\/(functions|storage)\/v1\//.test(url) ? 100_000 : 20_000), stop = () => c.abort();
+  if (init?.signal?.aborted) c.abort(); init?.signal?.addEventListener("abort", stop);
+  try { return await fetch(input, { ...init, signal: c.signal }); }
+  catch (e) { throw c.signal.aborted && !init?.signal?.aborted ? new Error(SLOW) : e; }
+  finally { clearTimeout(timer); init?.signal?.removeEventListener("abort", stop); }
+};
 export function check<T>(r: { data: T; error: { message: string; code?: string } | null }): NonNullable<T> {
-  if (r.error) throw new ApiError(r.error.code ?? "DB", FRIENDLY[r.error.message] ?? (/fetch|network/i.test(r.error.message) ? "You seem to be offline. Nothing was changed." : r.error.message));
+  if (r.error) throw new ApiError(r.error.code ?? "DB", FRIENDLY[r.error.message] ?? (r.error.message.includes(SLOW) ? SLOW : /fetch|network/i.test(r.error.message) ? "You seem to be offline. Nothing was changed." : r.error.message));
   return r.data as NonNullable<T>;
 }
 const SELECT = "*, clothing_colours(hex,name,is_primary,position), clothing_images(kind,bucket,path), clothing_tag_relations(clothing_tags(name))";
@@ -239,7 +248,8 @@ export function createApi(sb: Db) {
   };
   const services = {
     weather: (where: { city?: string | null; latitude?: number | null; longitude?: number | null }) => fn<Forecast>("weather", { city: where.city ?? undefined, latitude: where.latitude ?? undefined, longitude: where.longitude ?? undefined }),
-    aiStatus: () => fn<{ providers: string[] }>("ai", { action: "status" }),
+    aiStatus: () => fn<{ providers: string[]; cutout: boolean }>("ai", { action: "status" }),
+    cutout: (image: { mime: string; data: string }) => fn<{ mime: string; data: string }>("ai", { action: "cutout", images: [image] }),
     vision: <T>(action: string, images: { mime: string; data: string }[]) => fn<T>("ai", { action, images }),
     stylist: (turns: Turn[], context: string, language: string) => fn<{ text: string; toolCalls: ToolCall[] }>("ai", { action: "stylist", turns, context, language }),
     tryOn: { status: () => fn<{ configured: boolean; supported: string[] }>("try-on", { action: "status" }), create: (b: { person_path: string; item_id?: string; candidate_id?: string }) => fn<Row<"virtual_try_on_jobs">>("try-on", { action: "create", ...b }), poll: (job_id: string) => fn<Row<"virtual_try_on_jobs">>("try-on", { action: "poll", job_id }),

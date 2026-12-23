@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient } from "@supabase/supabase-js";
-import { createApi } from "@drapemind/api-client";
+import { createApi, timedFetch } from "@drapemind/api-client";
 import type { Database, Db } from "@drapemind/database";
 import * as Crypto from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
@@ -19,6 +19,6 @@ const secure = {
   async setItem(k: string, v: string) { const old = Number(await SecureStore.getItemAsync(`${k}.n`)) || 0, n = Math.ceil(v.length / SIZE); for (let i = 0; i < n; i++) await SecureStore.setItemAsync(`${k}.${i}`, v.slice(i * SIZE, (i + 1) * SIZE)); await SecureStore.setItemAsync(`${k}.n`, String(n)); for (let i = n; i < old; i++) await SecureStore.deleteItemAsync(`${k}.${i}`); },
   async removeItem(k: string) { const n = Number(await SecureStore.getItemAsync(`${k}.n`)) || 0; await SecureStore.deleteItemAsync(`${k}.n`); for (let i = 0; i < n; i++) await SecureStore.deleteItemAsync(`${k}.${i}`); },
 };
-export const supabase = createClient<Database>(URL_ || "http://localhost", KEY || "missing", { auth: { storage: Platform.OS === "web" ? AsyncStorage : secure, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: "pkce" } });
+export const supabase = createClient<Database>(URL_ || "http://localhost", KEY || "missing", { global: { fetch: timedFetch }, auth: { storage: Platform.OS === "web" ? AsyncStorage : secure, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: "pkce" } });
 export const api = createApi(supabase as unknown as Db);
 AppState.addEventListener("change", (s) => { if (s === "active") void supabase.auth.startAutoRefresh(); else void supabase.auth.stopAutoRefresh(); });

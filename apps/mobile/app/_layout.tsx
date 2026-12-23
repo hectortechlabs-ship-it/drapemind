@@ -29,10 +29,12 @@ export default function Root() {
   if (!(fonts || error) || !themed) return null;
   return <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider><ThemeRoot><SessionProvider><Routes /></SessionProvider></ThemeRoot></SafeAreaProvider></GestureHandlerRootView>;
 }
+const STARTED = Date.now();
 const PAGES = ["item/[id]", "looks", "saved", "calendar", "laundry", "travel", "planner", "wishlist", "insights", "colours", "notifications", "plan", "try-on", "settings"];
 function Routes() {
-  const session = useSession(), { dark, c } = useTheme(), api = useApi(), me = useQuery({ queryKey: ["me"], queryFn: api.me.load, enabled: !!session }).data, area = useSegments()[0] as string | undefined;
-  const inside = !!session, fresh = inside && !!me && !me.profile.onboarded_at, wrong = session === undefined ? null : !inside && area !== "(auth)" ? "/welcome" : fresh && area !== "onboarding" ? "/onboarding" : inside && !fresh && me && (area === "(auth)" || area === "onboarding") ? "/" : null;
+  const session = useSession(), { dark, c } = useTheme(), api = useApi(), q = useQuery({ queryKey: ["me"], queryFn: api.me.load, enabled: !!session }), me = q.data, area = useSegments()[0] as string | undefined;
+  // The copy saved on the phone may be older than the end of onboarding, so only a fresh answer can send someone back there.
+  const inside = !!session, fresh = inside && q.dataUpdatedAt > STARTED && !!me && !me.profile.onboarded_at, wrong = session === undefined ? null : !inside && area !== "(auth)" ? "/welcome" : fresh && area !== "onboarding" ? "/onboarding" : inside && !fresh && me && (area === "(auth)" || area === "onboarding") ? "/" : null;
   useEffect(() => { if (session !== undefined || !configured) void SplashScreen.hideAsync(); }, [session]);
   // Guards below decide what may be opened; this moves the person to where they belong when that changes.
   useEffect(() => { if (wrong) router.replace(wrong as never); }, [wrong]);

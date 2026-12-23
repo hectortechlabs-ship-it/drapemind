@@ -25,6 +25,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const { data } = supabase.auth.onAuthStateChange((e, next) => { set(next); if (e === "SIGNED_OUT") { client.clear(); void AsyncStorage.removeItem("drapemind-cache"); } });
     const stop = NetInfo.addEventListener((n) => { if (n.isConnected) send(); }); return () => { data.subscription.unsubscribe(); stop(); };
   }, []);
-  return <PersistQueryClientProvider client={client} persistOptions={{ persister, maxAge: 14 * DAY, buster: s?.user.id ?? "", dehydrateOptions: { shouldDehydrateQuery: (q) => q.state.status === "success" && !["ai-status", "chat", "chats"].includes(String(q.queryKey[0])) } }}><ApiProvider api={api}><Ctx.Provider value={s}>{children}</Ctx.Provider></ApiProvider></PersistQueryClientProvider>;
+  return <PersistQueryClientProvider onSuccess={() => void client.invalidateQueries()} client={client} persistOptions={{ persister, maxAge: 14 * DAY, buster: s?.user.id ?? "", dehydrateOptions: { shouldDehydrateQuery: (q) => q.state.status === "success" && !["ai-status", "chat", "chats"].includes(String(q.queryKey[0])) } }}><ApiProvider api={api}><Ctx.Provider value={s}>{children}</Ctx.Provider></ApiProvider></PersistQueryClientProvider>;
 }
 export const signOut = async () => { clearOutbox(); await supabase.auth.signOut({ scope: "local" }); };

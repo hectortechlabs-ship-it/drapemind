@@ -1,0 +1,50 @@
+name: CI
+on: { push: { branches: [main] }, pull_request: {} }
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+env: { NEXT_TELEMETRY_DISABLED: 1, TURBO_TELEMETRY_DISABLED: 1, NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321" }
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint --quiet
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Bundle the mobile app for Android and iOS
+        run: npx expo export -p android -p ios --output-dir /tmp/native
+        working-directory: apps/mobile
+  stack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Values for the stand-in providers used by the tests
+        run: printf 'OPENAI_API_KEY=local-test\nOPENAI_BASE_URL=http://host.docker.internal:8099\nRAZORPAY_WEBHOOK_SECRET=rzp_test_hook\nSTRIPE_WEBHOOK_SECRET=whsec_test\nCUTOUT_URL=http://host.docker.internal:8099\nCUTOUT_TOKEN=cutout-test\n' > supabase/functions/.env
+      - run: npx supabase start -x studio,logflare,vector,imgproxy,supavisor,mailpit
+      - run: npx supabase test db
+      - name: Public key of the local stack
+        run: |
+          KEY=$(npx supabase status -o json | node -pe 'JSON.parse(require("fs").readFileSync(0)).PUBLISHABLE_KEY')
+          echo "LOCAL_PUBLISHABLE_KEY=$KEY" >> "$GITHUB_ENV"; echo "SUPABASE_KEY=$KEY" >> "$GITHUB_ENV"; echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$KEY" >> "$GITHUB_ENV"
+      - run: node --test supabase/tests/functions.test.mjs
+      - run: pnpm build
+      - run: pnpm --filter @drapemind/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @drapemind/web e2e
+      - run: pnpm --filter @drapemind/admin e2e
+  worker:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: services/image-processing } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: services/image-processing/requirements*.txt }
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
