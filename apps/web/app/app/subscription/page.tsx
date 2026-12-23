@@ -10,7 +10,7 @@ import { PLAN_COPY, priceOf } from "@/lib/plans";
 import { fail, say } from "@/lib/store";
 
 const load = (src: string) => new Promise<void>((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement("script"); s.src = src; s.onload = () => ok(); s.onerror = () => no(new Error("The payment window could not load. You have not been charged.")); document.head.append(s); });
-const METERS: [string, string][] = [["outfits", "Rounds of looks today"], ["vision", "Photos recognised today"], ["stylist", "Messages to Drapa today"], ["colour_monthly", "Colour readings this month"], ["tryon_monthly", "Try-ons this month"]];
+const METERS: [string, string][] = [["outfits", "Rounds of looks today"], ["vision", "Photos recognised today"], ["stylist", "Messages to Drapa today"], ["colour_monthly", "Colour readings this month"], ["tryon", "Outfits on your photo today"]];
 export default function Page() { return <Suspense><Plans /></Suspense>; }
 function Plans() {
   const api = useApi(), qc = useQueryClient(), me = useMe().data, ent = useEntitlements().data, back = useSearchParams().get("checkout") === "done", [cancel, setCancel] = useState(false), india = (me?.profile.currency ?? "INR") === "INR";

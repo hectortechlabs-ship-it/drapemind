@@ -2,7 +2,7 @@
 
 Last updated 23 December 2026.
 
-**State.** The web app is live at https://drapemind.vercel.app on the live database. The phone app is written and bundles for Android and iOS, and has not run on a phone. Photo recognition, selfie colours and Drapa run on the free Cloudflare plan and answered correctly in a small live test: three garment photos, one selfie and five questions. Payments and try-on have not been tried with a real key.
+**State.** The web app is live at https://drapemind.vercel.app on the live database. The phone app is written and bundles for Android and iOS, and has not run on a phone. Photo recognition, selfie colours and Drapa run on the free Cloudflare plan and answered correctly in a small live test: three garment photos, one selfie and five questions. Payments have not been tried with a real key. Outfits on a person's own photo were tried with five public sample photos: four worked, one was refused by the picture service.
 
 **Last results**
 

@@ -17,7 +17,7 @@ Checked on 23 December 2026. **Works** means built and tested. **Needs a key** m
 | Colour guide by hand | Works | |
 | Colour from a selfie | Works | Tried live on one photo |
 | Drapa, with voice input on the web | Works | Tried live in English. Voice was not |
-| Try-on | Needs a key | |
+| Outfits on your photo | Works on the free Cloudflare allowance | On the website |
 | Weather | Works | Live. A commercial key is required before launch |
 | Calendar, events, repeat warnings, drag to plan | Works | Dragging is on the web |
 | Packing | Works | |

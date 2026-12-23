@@ -1,80 +1,74 @@
-import { admin, body, consume, HttpError, must, refund, requireConsent, requireFlag, requireUser, serve } from "../_shared/core.ts";
+import { spentForToday } from "../_shared/cloudflare.ts";
+import { admin, body, consume, HttpError, must, refund, requireConsent, requireFlag, requireUser, serve, sha256 } from "../_shared/core.ts";
+import { FLUX, form, picture, prompt, refused, type Worn } from "../_shared/flux.ts";
 
-// FASHN tryon-v1.6. Each supported category maps to the region the model replaces.
-const REGION: Record<string, string> = Object.fromEntries([
-  ...["tshirt", "shirt", "polo", "top", "blouse", "jacket", "hoodie", "sweater", "blazer", "kurti"].map((c) => [c, "tops"]),
-  ...["jeans", "trousers", "cargo", "shorts", "skirt"].map((c) => [c, "bottoms"]),
-  ...["dress", "kurta"].map((c) => [c, "one-pieces"]),
-]);
-const key = Deno.env.get("FASHN_API_KEY");
-const fashn = async (path: string, payload?: unknown) => {
-  const res = await fetch(`https://api.fashn.ai/v1${path}`, {
-    method: payload ? "POST" : "GET", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: payload ? JSON.stringify(payload) : undefined, signal: AbortSignal.timeout(30_000),
-  });
-  const d = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`FASHN ${res.status}: ${JSON.stringify(d).slice(0, 300)}`);
-  return d;
-};
-const signed = async (bucket: string, path: string) => must(await admin.storage.from(bucket).createSignedUrl(path, 900))!.signedUrl;
+// One saved photo, whole outfits. Runs on Cloudflare's free daily allowance, after which calls fail and nothing is charged.
+const account = Deno.env.get("CLOUDFLARE_ACCOUNT_ID")?.trim(), token = Deno.env.get("CLOUDFLARE_API_TOKEN")?.trim(), configured = !!(account && token);
+const API = Deno.env.get("CLOUDFLARE_BASE_URL") ?? "https://api.cloudflare.com/client/v4"; // only tests change it
+const BODY = ["top", "bottom", "onepiece", "set", "drape", "layer", "footwear"], RESULTS = "try-on-results", PHOTOS = "profile-images";
+type Image = { mime: string; data: string };
+const blob = (i: Image) => new Blob([Uint8Array.from(atob(i.data), (c) => c.charCodeAt(0))], { type: i.mime });
 
 serve(async (req) => {
   const user = await requireUser(req);
-  const input = await body<{ action: string; person_path?: string; item_id?: string; candidate_id?: string; job_id?: string }>(req);
-  if (input.action === "status") return { configured: !!key, supported: Object.keys(REGION) };
-  if (!key) throw new HttpError(503, "NOT_CONFIGURED", "Virtual try-on has not been set up yet.");
-  if (input.action === "poll") return await poll(user.id, input.job_id ?? "");
+  const input = await body<{ action: string; keep_consent?: boolean; photo_path?: string; groups?: string[][]; images?: Image[]; size?: [number, number] }>(req, 4_000_000);
+  if (input.action === "status") return { configured, supported: BODY };
+  if (input.action === "forget") return await forget(user.id, !input.keep_consent);
   if (input.action !== "create") throw new HttpError(400, "BAD_ACTION", "Unknown action.");
-
+  if (!configured) throw new HttpError(503, "NOT_CONFIGURED", "Outfits on your photo have not been set up yet.");
   await requireFlag("try_on");
   await requireConsent(user.id, "virtual_try_on");
-  if (!input.person_path?.startsWith(`${user.id}/`)) throw new HttpError(403, "FORBIDDEN", "That photo is not yours.");
-  let category = "", garment = "";
-  if (input.item_id) {
-    const { data } = await admin.from("clothing_items").select("category, clothing_images(kind,bucket,path)").eq("id", input.item_id).eq("owner_id", user.id).maybeSingle();
-    const img = data?.clothing_images.find((g) => g.kind === "cutout") ?? data?.clothing_images.find((g) => g.kind === "original");
-    if (!img) throw new HttpError(400, "NO_PHOTO", "This piece needs a photo before you can try it on.");
-    category = data!.category; garment = await signed(img.bucket, img.path);
-  } else if (input.candidate_id) {
-    const { data } = await admin.from("shopping_candidates").select("category,image_path").eq("id", input.candidate_id).eq("owner_id", user.id).maybeSingle();
-    if (!data?.image_path) throw new HttpError(400, "NO_PHOTO", "This piece needs a photo before you can try it on.");
-    category = data.category; garment = await signed("shopping-images", data.image_path);
-  }
-  if (!REGION[category]) throw new HttpError(422, "UNSUPPORTED", "Try-on does not support this kind of piece yet.");
-  await consume(user.id, "tryon_monthly");
-  const job = must(await admin.from("virtual_try_on_jobs").insert({ owner_id: user.id, item_id: input.item_id, candidate_id: input.candidate_id, person_path: input.person_path, provider: "fashn", attempts: 1 }).select().single())!;
+
+  const { photo_path: photo = "", groups = [], images = [], size = [768, 1024] } = input, ids = Array.isArray(groups) ? groups.flat() : [];
+  if (!photo.startsWith(`${user.id}/on-me/`)) throw new HttpError(403, "FORBIDDEN", "That photo is not yours.");
+  if (!ids.length || groups.length > 3 || groups.some((g) => !g.length || g.length > 2) || new Set(ids).size !== ids.length || images.length !== groups.length + 1) throw new HttpError(400, "BAD_LOOK", "That outfit cannot be shown.");
+  if (size.length !== 2 || size.some((n) => !Number.isInteger(n) || n < 384 || n > 1024 || n % 16)) throw new HttpError(400, "BAD_SIZE", "That photo has an unusual shape.");
+  if (images.some((i) => !["image/jpeg", "image/png", "image/webp"].includes(i?.mime) || typeof i.data !== "string")) throw new HttpError(400, "BAD_IMAGE", "That photo could not be read.");
+  const rows = must(await admin.from("clothing_items").select("id,name,category,pattern,clothing_colours(name,position)").eq("owner_id", user.id).in("id", ids))!;
+  if (rows.length !== ids.length) throw new HttpError(403, "FORBIDDEN", "One of those pieces is not in your wardrobe.");
+
+  const look_key = await sha256([...ids].sort().join("+"));
+  const { data: seen } = await admin.from("virtual_try_on_jobs").select().eq("owner_id", user.id).eq("person_path", photo).eq("look_key", look_key).eq("status", "completed").gt("created_at", new Date(Date.now() - 29 * 864e5).toISOString()).limit(1).maybeSingle();
+  if (seen) return seen;
+
+  await consume(user.id, "tryon");
+  const worn = groups.map((g) => g.map((id): Worn => { const r = rows.find((x) => x.id === id)!; return { ...r, colours: [...r.clothing_colours].sort((a, b) => a.position - b.position).map((c) => c.name) }; }));
+  let job: string | undefined;
   try {
-    const run = await fashn("/run", { model_name: "tryon-v1.6", inputs: { model_image: await signed("try-on-inputs", input.person_path), garment_image: garment, category: REGION[category], moderation_level: "conservative" } });
-    return must(await admin.from("virtual_try_on_jobs").update({ provider_job_id: run.id, status: "processing" }).eq("id", job.id).select().single());
+    job = must(await admin.from("virtual_try_on_jobs").insert({ owner_id: user.id, item_ids: ids, look_key, person_path: photo, provider: "cloudflare", status: "processing", attempts: 1 }).select("id").single())!.id as string;
+    const res = await fetch(`${API}/accounts/${account}/ai/run/${FLUX}`, {
+      method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form(prompt(worn), images.map(blob), size, parseInt(look_key.slice(0, 6), 16)), signal: AbortSignal.timeout(90_000),
+    });
+    if (!res.ok) {
+      const detail = (await res.text()).slice(0, 800);
+      console.error("flux", res.status, detail);
+      if (spentForToday(detail)) throw new HttpError(429, "DAILY_FREE_LIMIT", "Today's free pictures are used up. They come back at midnight UTC.");
+      if (res.status === 429) throw new HttpError(429, "PROVIDER_BUSY", "Many people are trying outfits right now. Please try again in a minute.");
+      if (refused(detail)) throw new HttpError(422, "REFUSED", "The picture service refused this one. It was not counted. If it keeps happening, use a different photo of you.");
+      throw new HttpError(502, "PROVIDER_ERROR", "This picture did not work. It was not counted.");
+    }
+    const d = await res.json(), { bytes, mime } = picture(d.result?.image ?? d.image), path = `${user.id}/${job}.${mime.split("/")[1]}`;
+    must(await admin.storage.from(RESULTS).upload(path, bytes, { contentType: mime, upsert: true }));
+    return must(await admin.from("virtual_try_on_jobs").update({ status: "completed", result_path: path }).eq("id", job).select().single());
   } catch (e) {
+    await refund(user.id, "tryon");
+    if (job) await admin.from("virtual_try_on_jobs").update({ status: "failed", error: e instanceof HttpError ? e.message : "The picture could not be made." }).eq("id", job);
+    if (e instanceof HttpError) throw e;
     console.error(e);
-    await fail(user.id, job.id, "The try-on service did not accept the request.");
-    throw new HttpError(502, "PROVIDER_ERROR", "The try-on service did not accept the request. Your credit was returned.");
+    throw new HttpError(502, "PROVIDER_ERROR", "This picture did not work. It was not counted.");
   }
 });
 
-/** Moves a job to failed once, returning the credit only on that transition. */
-async function fail(uid: string, id: string, error: string) {
-  const { data } = await admin.from("virtual_try_on_jobs").update({ status: "failed", error }).eq("id", id).in("status", ["queued", "processing"]).select("id");
-  if (data?.length) await refund(uid, "tryon_monthly");
-}
-async function poll(uid: string, id: string) {
-  const read = async () => {
-    const { data } = await admin.from("virtual_try_on_jobs").select().eq("id", id).eq("owner_id", uid).maybeSingle();
-    if (!data) throw new HttpError(404, "NOT_FOUND", "That preview no longer exists.");
-    return data;
-  };
-  const job = await read();
-  if (job.status !== "processing") return job;
-  const s = await fashn(`/status/${encodeURIComponent(job.provider_job_id)}`);
-  if (s.status === "failed") {
-    await fail(uid, id, s.error?.name === "PoseError" ? "We could not find a full pose in the photo. Try one with your whole body in view." : "The preview could not be generated.");
-  } else if (s.status === "completed") {
-    const image = await fetch(s.output[0]);
-    const path = `${uid}/${id}.png`;
-    must(await admin.storage.from("try-on-results").upload(path, await image.blob(), { contentType: "image/png", upsert: true }));
-    await admin.from("virtual_try_on_jobs").update({ status: "completed", result_path: path }).eq("id", id);
-    await admin.storage.from("try-on-inputs").remove([job.person_path]);
-  } else if (Date.now() - Date.parse(job.created_at) > 600_000) await fail(uid, id, "The preview took too long.");
-  return await read();
+/** Deletes the saved photo, every picture made from it and the record of them. Withdraws consent too, unless a new photo is about to replace it. */
+async function forget(uid: string, withdraw: boolean) {
+  for (const [bucket, prefix] of [[PHOTOS, `${uid}/on-me`], [RESULTS, uid]]) {
+    for (;;) {
+      const files = must(await admin.storage.from(bucket).list(prefix, { limit: 100 }))!.filter((e) => e.id).map((e) => `${prefix}/${e.name}`);
+      if (files.length) must(await admin.storage.from(bucket).remove(files));
+      if (files.length < 100) break;
+    }
+  }
+  must(await admin.from("virtual_try_on_jobs").delete().eq("owner_id", uid).select("id"));
+  if (withdraw) must(await admin.from("consent_records").insert({ owner_id: uid, purpose: "virtual_try_on", granted: false }).select("id"));
+  return { ok: true };
 }

@@ -45,8 +45,8 @@ export function createApi(sb: Db) {
     const detail = res && typeof res.json === "function" ? await res.json().catch(() => null) : null;
     throw new ApiError(detail?.error?.code ?? "UNAVAILABLE", detail?.error?.message ?? "That service cannot be reached right now.");
   }
-  const upload = async (bucket: string, file: Upload, type = "image/webp") => {
-    const path = `${await uid()}/${crypto.randomUUID()}.${type.split("/")[1].replace("jpeg", "jpg")}`;
+  const upload = async (bucket: string, file: Upload, type = "image/webp", folder = "") => {
+    const path = `${await uid()}/${folder}${crypto.randomUUID()}.${type.split("/")[1].replace("jpeg", "jpg")}`;
     for (let attempt = 0; ; attempt++) {
       const { error } = await sb.storage.from(bucket).upload(path, file, { contentType: type, cacheControl: "31536000" });
       if (!error) return path;
@@ -252,8 +252,16 @@ export function createApi(sb: Db) {
     cutout: (image: { mime: string; data: string }) => fn<{ mime: string; data: string }>("ai", { action: "cutout", images: [image] }),
     vision: <T>(action: string, images: { mime: string; data: string }[]) => fn<T>("ai", { action, images }),
     stylist: (turns: Turn[], context: string, language: string) => fn<{ text: string; toolCalls: ToolCall[] }>("ai", { action: "stylist", turns, context, language }),
-    tryOn: { status: () => fn<{ configured: boolean; supported: string[] }>("try-on", { action: "status" }), create: (b: { person_path: string; item_id?: string; candidate_id?: string }) => fn<Row<"virtual_try_on_jobs">>("try-on", { action: "create", ...b }), poll: (job_id: string) => fn<Row<"virtual_try_on_jobs">>("try-on", { action: "poll", job_id }),
-      list: async () => check(await sb.from("virtual_try_on_jobs").select("*").order("created_at", { ascending: false }).limit(40)), keep: async (id: string, is_saved: boolean) => check(await sb.from("virtual_try_on_jobs").update({ is_saved }).eq("id", id).select("id").single()) },
+    /** Outfits on one saved photo. The photo lives in private storage until its owner deletes it. */
+    tryOn: {
+      status: () => fn<{ configured: boolean; supported: string[] }>("try-on", { action: "status" }),
+      async photo() { const me = await uid(), files = check(await sb.storage.from("profile-images").list(`${me}/on-me`, { limit: 1, sortBy: { column: "created_at", order: "desc" } })); return files[0] ? `${me}/on-me/${files[0].name}` : null; },
+      /** A new photo replaces the old one, together with the pictures made from it. */
+      async savePhoto(file: Upload) { await fn("try-on", { action: "forget", keep_consent: true }); return await upload("profile-images", file, "image/webp", "on-me/"); },
+      /** An outfit that was already made for this photo comes back without being counted again. */
+      create: (b: { photo_path: string; groups: string[][]; images: { mime: string; data: string }[]; size: [number, number] }) => fn<Row<"virtual_try_on_jobs">>("try-on", { action: "create", ...b }),
+      forget: () => fn<{ ok: true }>("try-on", { action: "forget" }),
+    },
     billing: { status: () => fn<{ razorpay: boolean; stripe: boolean }>("billing", { action: "status" }), checkout: (plan: string, provider: "razorpay" | "stripe") => fn<{ provider: string; url?: string; key_id?: string; subscription_id?: string; name?: string }>("billing", { action: "checkout", plan, provider }), cancel: () => fn<{ ok: true }>("billing", { action: "cancel" }) },
     plans: async () => check(await sb.from("plans").select("*").order("sort")),
     subscription: async () => check(await sb.from("subscriptions").select("*").single()),
