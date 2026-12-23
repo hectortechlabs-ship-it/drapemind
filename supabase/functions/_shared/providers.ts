@@ -19,8 +19,10 @@ async function post(url: string, headers: Record<string, string>, payload: unkno
     method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(payload), signal: AbortSignal.timeout(60_000),
   });
   if (!res.ok) {
-    const detail = (await res.text()).slice(0, 400);
+    const detail = (await res.text()).slice(0, 1500);
     console.error("provider", res.status, detail); // the provider's own reason, such as a spent quota. It never contains the key
+    // An allowance of zero never recovers by waiting, so do not tell people to try again in a minute.
+    if (res.status === 429 && /"quota_limit_value":\s*"0"|limit: 0\b/.test(detail)) throw new HttpError(503, "NO_QUOTA", "The AI service is not ready yet. You can carry on without it.");
     if (res.status === 429) throw new HttpError(429, "PROVIDER_BUSY", "The AI service is busy. Please try again in a minute.");
     throw new Error(`Provider returned ${res.status}: ${detail}`);
   }
