@@ -142,3 +142,10 @@ describe("planning", () => {
     expect(r[0].match?.category).toBe("shirt"); expect(r[1].match).toBeNull();
   });
 });
+it("a colourful dress with no shoes to go with it can still be packed", () => {
+  const dress = ({ ...wardrobe[0], id: "dress", name: "Print dress", category: "dress", colours: [{ hex: "#F2A996", name: "peach" }], pattern: "printed", occasions: ["travel"], seasons: ["summer", "winter"], formality: 2 } as Garment);
+  expect(planTrip([dress], { start: today, end: "2026-12-25", occasion: "travel", activities: [], laundry: false }, ctx).itemIds).toEqual(["dress"]);
+});
+it("greys, navies and creams get their own names", () => {
+  expect(["#9A9B9D", "#2C3E5C", "#2A3654", "#E2D6C2", "#18181A"].map(colourName)).toEqual(["Grey", "Navy", "Navy", "Cream", "Black"]);
+});

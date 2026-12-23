@@ -108,7 +108,8 @@ async function stylist(uid: string, input: Input) {
       turns, tools: TOOLS as Tool[],
     });
     await admin.from("ai_processing_jobs").update({ status: "completed", provider: r.provider, model: r.model, input_tokens: r.inputTokens, output_tokens: r.outputTokens, cost_usd: cost(r), finished_at: new Date().toISOString() }).eq("id", job.id);
-    return { text: r.text, toolCalls: r.toolCalls };
+    // The apps show plain text, so leftover bold marks and list stars are taken out.
+    return { text: r.text.replace(/\*\*(.+?)\*\*/g, "$1").replace(/^[ \t]*\*[ \t]+/gm, "- "), toolCalls: r.toolCalls };
   } catch (e) {
     if (paid) await refund(uid, "stylist");
     await admin.from("ai_processing_jobs").update({ status: "failed", error: String(e).slice(0, 500), finished_at: new Date().toISOString() }).eq("id", job.id);

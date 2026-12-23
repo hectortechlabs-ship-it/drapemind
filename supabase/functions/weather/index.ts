@@ -1,4 +1,5 @@
 import { admin, body, HttpError, requireUser, serve } from "../_shared/core.ts";
+import { choosePlace, parsePlace } from "../_shared/places.ts";
 
 // Open-Meteo. The free host is for non-commercial use; set OPEN_METEO_API_KEY to switch to the commercial host.
 const apiKey = Deno.env.get("OPEN_METEO_API_KEY");
@@ -11,22 +12,25 @@ const get = async (host: string, path: string, q: Record<string, string>) => {
 };
 
 serve(async (req) => {
-  await requireUser(req);
+  const user = await requireUser(req);
   const input = await body<{ city?: string; latitude?: number; longitude?: number }>(req);
   const place = typeof input.latitude === "number" && typeof input.longitude === "number"
     ? { latitude: Math.round(input.latitude * 10) / 10, longitude: Math.round(input.longitude * 10) / 10, name: input.city ?? null }
     : null;
   const city = input.city?.trim().slice(0, 80).toLowerCase();
   if (!place && !city) throw new HttpError(400, "NO_PLACE", "Add your city to see the weather.");
-  const key = place ? `${place.latitude},${place.longitude}` : city!;
+  const home = place ? null : (await admin.from("profiles").select("country").eq("id", user.id).maybeSingle()).data?.country ?? null;
+  const want = place ? null : parsePlace(city!, home);
+  const key = place ? `${place.latitude},${place.longitude}` : `v2:${home ?? ""}:${want!.name}:${want!.hints.join()}`;
   const { data: hit } = await admin.from("weather_cache").select("payload,fetched_at").eq("key", key).maybeSingle();
   if (hit && Date.now() - Date.parse(hit.fetched_at) < 3_600_000) return hit.payload;
 
   let at = place as { latitude: number; longitude: number; name: string | null } | null;
   if (!at) {
-    const g = await get("geocoding-api.open-meteo.com", "/v1/search", { name: city!, count: "1" });
-    if (!g.results?.length) throw new HttpError(404, "PLACE_NOT_FOUND", "We could not find that place.");
-    at = g.results[0];
+    const g = await get("geocoding-api.open-meteo.com", "/v1/search", { name: want!.name, count: "10" });
+    const found = choosePlace(g.results ?? [], want!.name, want!.hints, home);
+    if (!found) throw new HttpError(404, "PLACE_NOT_FOUND", "We could not find that place.");
+    at = found;
   }
   const f = await get("api.open-meteo.com", "/v1/forecast", {
     latitude: String(at!.latitude), longitude: String(at!.longitude), timezone: "auto", forecast_days: "16",

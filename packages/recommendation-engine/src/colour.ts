@@ -48,5 +48,7 @@ const NAMES: [string, string][] = [
 ];
 export const PALETTE: Colour[] = NAMES.map(([name, hex]) => ({ name, hex }));
 export function colourName(hex: string): string {
-  return PALETTE.reduce((best, p) => (distance(hex, p.hex) < distance(hex, best.hex) ? p : best)).name;
+  // Hue and colourfulness decide a name more than lightness does: a light grey is still grey, not khaki.
+  const x = toLch(hex), rad = Math.PI / 180, far = (p: string) => { const y = toLch(p); return Math.hypot(x.l - y.l, 2.5 * (x.c * Math.cos(x.h * rad) - y.c * Math.cos(y.h * rad)), 2.5 * (x.c * Math.sin(x.h * rad) - y.c * Math.sin(y.h * rad))); };
+  return PALETTE.reduce((best, p) => (far(p.hex) < far(best.hex) ? p : best)).name;
 }

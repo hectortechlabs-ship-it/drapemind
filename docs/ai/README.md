@@ -15,7 +15,7 @@
 
 ## The free setup
 
-[Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) gives each account 10,000 neurons a day. On the Workers Free plan, calls past that fail and nothing is charged. The allowance returns at 00:00 UTC and is shared by everyone who uses the app. The model is `@cf/google/gemma-4-26b-a4b-it`, which reads photos and calls tools. At its listed rate of 9,091 neurons per million input tokens and 27,273 per million output tokens, a photo costing 1,500 tokens in and 800 out uses about 35. Cloudflare [does not train on this content](https://developers.cloudflare.com/workers-ai/platform/data-usage/).
+[Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) gives each account 10,000 neurons a day. On the Workers Free plan, calls past that fail and nothing is charged. The allowance returns at 00:00 UTC and is shared by everyone who uses the app. The model is `@cf/google/gemma-4-26b-a4b-it`, which reads photos and calls tools. Its listed rate is 9,091 neurons per million input tokens and 27,273 per million output tokens. Measured on the live app on 23 December 2026: a one-garment photo uses about 14 neurons and a message to Drapa 33 to 87, so a day holds about 700 photos or 150 messages. Cloudflare [does not train on this content](https://developers.cloudflare.com/workers-ai/platform/data-usage/).
 
 1. In the Cloudflare dashboard open Workers AI, then Use REST API ([guide](https://developers.cloudflare.com/workers-ai/get-started/rest-api/)).
 2. Create a Workers AI API Token and copy it, and copy the Account ID.

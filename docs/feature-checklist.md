@@ -10,13 +10,13 @@ Checked on 23 December 2026. **Works** means built and tested. **Needs a key** m
 | Wardrobe: photos, many at once, by hand, search, collections, bulk edit | Works | Large bulk edit and collections are on the web |
 | Cutting out plain backgrounds, colours | Works | |
 | Cutting out busy backgrounds | Partly | Browser model and image worker are built. Neither was run with its real model |
-| Recognition, receipts, care labels, inspiration photos | Needs a key | Receipts, care labels and inspiration are web only |
+| Recognition, receipts, care labels, inspiration photos | Works | Free Cloudflare allowance, shared by everyone. Tried live on a few photos. Receipts, care labels and inspiration are web only |
 | Outfits, locks, swaps, rescue, five looks, capsule, moods | Works | Rescue and capsule are on the web |
 | Before you buy, compare four, wishlist | Works | Compare is on the web |
 | Gaps, planner, "you do not need anything" | Works | Retailer links are labelled searches |
 | Colour guide by hand | Works | |
-| Colour from a selfie | Needs a key | |
-| Drapa, with voice input on the web | Needs a key | |
+| Colour from a selfie | Works | Tried live on one photo |
+| Drapa, with voice input on the web | Works | Tried live in English. Voice was not |
 | Try-on | Needs a key | |
 | Weather | Works | Live. A commercial key is required before launch |
 | Calendar, events, repeat warnings, drag to plan | Works | Dragging is on the web |
@@ -46,4 +46,4 @@ Checked on 23 December 2026. **Works** means built and tested. **Needs a key** m
 
 ## Never checked
 
-Real phones, a slow Android phone, a screen reader session, heavy traffic, real AI answers.
+Real phones, a slow Android phone, a screen reader session, heavy traffic, AI answers on more than a handful of photos.

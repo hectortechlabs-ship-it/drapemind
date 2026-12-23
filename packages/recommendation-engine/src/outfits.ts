@@ -158,6 +158,7 @@ export function explain(o: Pick<Outfit, "items" | "scores">, r: OutfitRequest, c
   const bold = seen.filter((g) => !isNeutral(main(g))), calm = seen.filter((g) => isNeutral(main(g)));
   if (bold.length === 1 && calm.length) reasons.push(`The ${cname(bold[0])} ${bold[0].name.toLowerCase().includes("saree") ? "drape" : "piece"} leads and ${[...new Set(calm.map(cname))].slice(0, 2).join(" and ")} keeps it calm.`);
   else if (!bold.length) reasons.push(`An all-neutral palette of ${[...new Set(seen.map(cname))].slice(0, 3).join(", ")} looks deliberate and is easy to wear.`);
+  else if (bold.length === 1) reasons.push(`${cap(cname(bold[0]))} carries the whole look on its own.`);
   else reasons.push(`${cap(cname(bold[0]))} and ${cname(bold[1])} ${harmony(main(bold[0]), main(bold[1])) > 0.8 ? "sit close enough to feel considered" : "contrast on purpose"}.`);
   if (o.scores.occasion >= 75) reasons.push(`Pitched right for ${OCCASION_LABELS[r.occasion].toLowerCase()}.`);
   if (r.weather) {
