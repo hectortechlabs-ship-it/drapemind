@@ -1,0 +1,14 @@
+"use client";
+import { useQuery } from "@tanstack/react-query";
+import { useAction, useApi, useItems } from "@drapemind/api-client";
+import { localDay, plural } from "@drapemind/utilities";
+import { Button, ButtonLink, PageHead, Skeleton } from "@/components/ui";
+import { fail, say } from "@/lib/store";
+export default function Challenges() {
+  const api = useApi(), items = useItems(), today = localDay(), q = useQuery({ queryKey: ["challenges"], queryFn: api.social.challenges }), wears = useQuery({ queryKey: ["wears"], queryFn: () => api.calendar.wears() }).data ?? [];
+  const join = useAction((id: string) => api.social.join(id, today), [["challenges"]], { onSuccess: () => say("Day one. Your wardrobe is enough."), onError: fail }), quit = useAction((id: string) => api.social.quit(id), [["challenges"]], { onError: fail });
+  if (!q.data) return <Skeleton className="h-80" />; const { all, mine } = q.data;
+  return <><PageHead title="Challenges">Buy nothing for a while and find out what you already have.</PageHead><ul className="divide-y divide-line border-y border-line">{all.map((c) => { const on = mine.find((m) => m.challenge_id === c.id && m.status === "active"), won = mine.filter((m) => m.challenge_id === c.id && m.status === "completed").length;
+    const day = on ? Math.min(c.days, Math.max(1, Math.round((Date.parse(today) - Date.parse(on.started_on)) / 864e5) + 1)) : 0, bought = on ? items.filter((g) => g.row.purchase_date && g.row.purchase_date >= on.started_on && !g.row.is_demo).length : 0, worn = on ? new Set(wears.filter((w) => w.worn_on >= on.started_on).map((w) => w.worn_on)) : new Set<string>();
+    return <li key={c.id} className="grid gap-6 py-10 md:grid-cols-[1fr_1.4fr]"><div><h2 className="text-4xl">{c.name}</h2><p className="mt-2 text-muted">{c.description}{won ? ` You have finished it ${plural(won, "time")}.` : ""}</p></div>{on ? <div><p className="mb-3">Day {day} of {c.days}, {plural(worn.size, "day")} of outfits logged{bought ? `. ${plural(bought, "purchase")} recorded since you started, so the honest thing is to begin again` : ""}.</p><div className="flex flex-wrap gap-1.5" aria-hidden>{Array.from({ length: c.days }, (_, i) => { const d = new Date(Date.parse(on.started_on) + i * 864e5).toISOString().slice(0, 10); return <span key={i} className={`size-6 border ${worn.has(d) ? "border-sage-ink bg-sage-ink" : i < day ? "border-ink/50 bg-panel" : "border-line"}`} />; })}</div><p className="mt-2 text-sm text-muted">Green days have an outfit logged.</p><div className="mt-5 flex gap-3"><ButtonLink size="sm" href="/app/outfits">Make a new look</ButtonLink><Button size="sm" kind="quiet" onClick={() => quit.mutate(on.id)}>Stop</Button></div></div> : <div className="self-center"><Button kind="line" busy={join.isPending} onClick={() => join.mutate(c.id)}>Start today</Button></div>}</li>; })}</ul></>;
+}

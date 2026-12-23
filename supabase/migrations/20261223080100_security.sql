@@ -36,13 +36,15 @@ create function private.owns_wardrobe(w uuid) returns boolean language sql stabl
   select exists (select 1 from public.wardrobes x where x.id = w and x.owner_id = (select auth.uid())) $$;
 create function private.can_view_outfit(o uuid) returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.sharing_invitations s where s.outfit_id = o and s.status = 'accepted' and s.accepted_by = (select auth.uid())) $$;
-create function private.item_in_shared_outfit(i uuid) returns boolean language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.sharing_invitations s join public.outfit_items oi on oi.outfit_id = s.outfit_id
-    where oi.item_id = i and s.status = 'accepted' and s.accepted_by = (select auth.uid())) $$;
+-- Someone this item was shared with, through a wardrobe or a single look.
+create function private.can_see_item(i uuid) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.clothing_items c join public.wardrobe_members m on m.wardrobe_id = c.wardrobe_id where c.id = i and m.user_id = (select auth.uid()))
+    or exists (select 1 from public.sharing_invitations s join public.outfit_items oi on oi.outfit_id = s.outfit_id
+      where oi.item_id = i and s.status = 'accepted' and s.accepted_by = (select auth.uid())) $$;
 grant usage on schema private to authenticated, service_role;
 revoke execute on all functions in schema private from public;
 grant execute on function private.has_admin(text[]), private.can_view_wardrobe(uuid), private.owns_wardrobe(uuid),
-  private.can_view_outfit(uuid), private.item_in_shared_outfit(uuid) to authenticated;
+  private.can_view_outfit(uuid), private.can_see_item(uuid) to authenticated;
 grant execute on all functions in schema private to service_role;
 
 -- ───────────── triggers ─────────────
@@ -148,19 +150,16 @@ create policy member_read on public.wardrobes for select to authenticated using 
 create policy member_read on public.wardrobe_members for select to authenticated using (user_id = (select auth.uid()) or private.owns_wardrobe(wardrobe_id));
 create policy member_remove on public.wardrobe_members for delete to authenticated using (user_id = (select auth.uid()) or private.owns_wardrobe(wardrobe_id));
 create policy own_all on public.clothing_items for all to authenticated using (owner_id = (select auth.uid())) with check (owner_id = (select auth.uid()));
-create policy shared_read on public.clothing_items for select to authenticated using (private.can_view_wardrobe(wardrobe_id) or private.item_in_shared_outfit(id));
 create policy own_all on public.outfits for all to authenticated using (owner_id = (select auth.uid())) with check (owner_id = (select auth.uid()));
-create policy shared_read on public.outfits for select to authenticated using (private.can_view_outfit(id));
 -- Children of items: writable by the owner, readable by whoever can read the item (minus originals).
 create policy own_all on public.clothing_images for all to authenticated
   using (exists (select 1 from public.clothing_items i where i.id = item_id and i.owner_id = (select auth.uid())))
   with check (exists (select 1 from public.clothing_items i where i.id = item_id and i.owner_id = (select auth.uid())) and split_part(path, '/', 1) = (select auth.uid())::text);
 create policy shared_read on public.clothing_images for select to authenticated
-  using (kind <> 'original' and exists (select 1 from public.clothing_items i where i.id = item_id));
+  using (kind <> 'original' and private.can_see_item(item_id));
 create policy own_all on public.clothing_colours for all to authenticated
   using (exists (select 1 from public.clothing_items i where i.id = item_id and i.owner_id = (select auth.uid())))
   with check (exists (select 1 from public.clothing_items i where i.id = item_id and i.owner_id = (select auth.uid())));
-create policy shared_read on public.clothing_colours for select to authenticated using (exists (select 1 from public.clothing_items i where i.id = item_id));
 create policy own_all on public.clothing_embeddings for all to authenticated
   using (exists (select 1 from public.clothing_items i where i.id = item_id and i.owner_id = (select auth.uid())))
   with check (exists (select 1 from public.clothing_items i where i.id = item_id and i.owner_id = (select auth.uid())));
@@ -173,7 +172,6 @@ create policy own_all on public.collection_items for all to authenticated
 create policy own_all on public.outfit_items for all to authenticated
   using (exists (select 1 from public.outfits o where o.id = outfit_id and o.owner_id = (select auth.uid())))
   with check (exists (select 1 from public.outfits o where o.id = outfit_id and o.owner_id = (select auth.uid())));
-create policy shared_read on public.outfit_items for select to authenticated using (private.can_view_outfit(outfit_id));
 create policy own_all on public.packing_items for all to authenticated
   using (exists (select 1 from public.travel_plans p where p.id = plan_id and p.owner_id = (select auth.uid())))
   with check (exists (select 1 from public.travel_plans p where p.id = plan_id and p.owner_id = (select auth.uid())));
@@ -196,6 +194,14 @@ create policy own_read on public.consent_records for select to authenticated usi
 create policy own_insert on public.consent_records for insert to authenticated with check (owner_id = (select auth.uid()));
 create policy own_read on public.support_tickets for select to authenticated using (owner_id = (select auth.uid()) or private.has_admin(array['support']));
 create policy own_insert on public.support_tickets for insert to authenticated with check (owner_id = (select auth.uid()) and status = 'open');
+-- The public contact form: write only, always with a reply address, and capped so it cannot be flooded.
+create policy visitor_insert on public.support_tickets for insert to anon with check (owner_id is null and email ~ '^\S+@\S+\.\S+$' and char_length(email) <= 254 and status = 'open');
+create function private.limit_visitor_tickets() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.owner_id is null and (select count(*) >= 40 from public.support_tickets where owner_id is null and created_at > now() - interval '1 hour') then raise exception 'TOO_MANY_MESSAGES'; end if;
+  return new;
+end $$;
+create trigger limit_visitor_tickets before insert on public.support_tickets for each row execute function private.limit_visitor_tickets();
 create policy admin_update on public.support_tickets for update to authenticated using (private.has_admin(array['support'])) with check (private.has_admin(array['support']));
 create policy admin_read on public.admin_roles for select to authenticated using (user_id = (select auth.uid()));
 revoke insert, update, delete, truncate on public.admin_roles, public.audit_logs, public.weather_cache from authenticated;
@@ -265,6 +271,21 @@ declare s public.sharing_invitations; begin
     insert into public.wardrobe_members (wardrobe_id, user_id) values (s.wardrobe_id, auth.uid()) on conflict do nothing; end if;
   update public.sharing_invitations set status = 'accepted', accepted_by = auth.uid() where id = s.id;
   return jsonb_build_object('wardrobe_id', s.wardrobe_id, 'outfit_id', s.outfit_id);
+end $$;
+-- What a guest may know about shared clothes. Prices, notes, sizes, dates and history stay with the owner,
+-- so guests never read clothing_items or outfits directly.
+create function public.shared_view(wardrobe uuid default null, outfit uuid default null) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if auth.uid() is null or not (coalesce(private.can_view_wardrobe(wardrobe), false) or coalesce(private.can_view_outfit(outfit), false)) then raise exception 'NOT_FOUND'; end if;
+  if wardrobe is not null and not private.can_view_wardrobe(wardrobe) or outfit is not null and not private.can_view_outfit(outfit) then raise exception 'NOT_FOUND'; end if;
+  return jsonb_build_object('name', coalesce((select o.name from public.outfits o where o.id = outfit), (select w.name from public.wardrobes w where w.id = wardrobe)),
+    'items', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'name', i.name, 'category', i.category, 'pattern', i.pattern, 'fit', i.fit, 'formality', i.formality, 'warmth', i.warmth,
+        'seasons', i.seasons, 'occasions', i.occasions, 'status', i.status,
+        'colours', (select coalesce(jsonb_agg(jsonb_build_object('hex', c.hex, 'name', c.name) order by c.position), '[]') from public.clothing_colours c where c.item_id = i.id),
+        'tags', (select coalesce(jsonb_agg(t.name), '[]') from public.clothing_tag_relations r join public.clothing_tags t on t.id = r.tag_id where r.item_id = i.id),
+        'thumbnail', (select g.path from public.clothing_images g where g.item_id = i.id and g.kind = 'thumbnail'))), '[]')
+      from public.clothing_items i where i.status <> 'archived' and (i.wardrobe_id = shared_view.wardrobe
+        or exists (select 1 from public.outfit_items oi where oi.item_id = i.id and oi.outfit_id = shared_view.outfit))));
 end $$;
 create function private.revoke_member() returns trigger language plpgsql security definer set search_path = '' as $$
 begin if old.wardrobe_id is not null and old.accepted_by is not null then
@@ -342,7 +363,7 @@ end $$;
 
 revoke execute on all functions in schema public from public, anon;
 grant execute on function public.consume_usage(text), public.my_entitlements(), public.match_items(extensions.vector, double precision, int),
-  public.log_wear(uuid[], uuid, date, uuid), public.confirm_purchase(uuid), public.accept_invitation(text), public.export_my_data(),
+  public.log_wear(uuid[], uuid, date, uuid), public.confirm_purchase(uuid), public.accept_invitation(text), public.shared_view(uuid, uuid), public.export_my_data(),
   public.admin_overview(), public.admin_users(text, int), public.admin_failed_jobs(), public.admin_payments(), public.admin_set(text, text, jsonb) to authenticated;
 revoke execute on function public.srv_consume(uuid, text), public.srv_refund(uuid, text), public.srv_has_feature(uuid, text) from authenticated;
 grant execute on function public.srv_consume(uuid, text), public.srv_refund(uuid, text), public.srv_has_feature(uuid, text) to service_role;

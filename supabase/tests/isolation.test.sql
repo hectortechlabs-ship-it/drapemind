@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(29);
 -- Two people, A and B, and an administrator.
 insert into auth.users (id, email, raw_user_meta_data, aud, role) values
  ('aaaaaaaa-0000-4000-8000-000000000001','a@test.local','{"display_name":"A"}','authenticated','authenticated'),
@@ -44,7 +44,9 @@ select pg_temp.act('aaaaaaaa-0000-4000-8000-000000000001');
 insert into public.sharing_invitations (id, owner_id, wardrobe_id, token) select '44444444-0000-4000-8000-000000000001', owner_id, id, 'tok' from public.wardrobes;
 select pg_temp.act('bbbbbbbb-0000-4000-8000-000000000002');
 select lives_ok($$ select public.accept_invitation('tok') $$, 'B accepts the invitation');
-select is((select count(*)::int from public.clothing_items), 1, 'B now sees the shared wardrobe');
+select is((select count(*)::int from public.clothing_items), 0, 'B never reads the full rows of a shared wardrobe');
+select is((select jsonb_array_length(public.shared_view(wardrobe => (select id from public.wardrobes where owner_id <> auth.uid())) -> 'items')), 1, 'B sees the shared pieces');
+select ok(not (public.shared_view(wardrobe => (select id from public.wardrobes where owner_id <> auth.uid())) -> 'items' -> 0 ?| array['purchase_price','notes','size']), 'without prices or notes');
 select results_eq($$ select kind from public.clothing_images $$, $$ values ('thumbnail') $$, 'but never the original photo');
 select is((select count(*)::int from storage.objects), 1, 'and only the thumbnail file');
 select pg_temp.act('aaaaaaaa-0000-4000-8000-000000000001');

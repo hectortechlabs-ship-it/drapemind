@@ -40,3 +40,6 @@
 @keyframes scan { 0%,100% { top: 4% } 50% { top: 94% } }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .28s; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+@keyframes door-l { to { transform: perspective(1600px) rotateY(-102deg); visibility: hidden; } }
+@keyframes door-r { to { transform: perspective(1600px) rotateY(102deg); visibility: hidden; } }
+@keyframes settle { 0% { transform: translateX(60px) rotate(9deg); } 45% { transform: translateX(0) rotate(-5deg); } 70% { transform: rotate(2.5deg); } 100% { transform: none; } }

@@ -1269,6 +1269,9 @@ isOneToOne: false
 "my_entitlements":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"shared_view":
+{ Args: { "outfit"?: string,"wardrobe"?: string }; Returns: Json
+                           },
 "srv_check_maintenance":
 { Args: { "candidate": string }; Returns: boolean
                            },

@@ -66,7 +66,8 @@ export function createApi(sb: Db) {
         if (page.length < 500) return all.map(toItem);
       }
     },
-    async shared(wardrobeId: string): Promise<Item[]> { return (check(await sb.from("clothing_items").select(SELECT).eq("wardrobe_id", wardrobeId).neq("status", "archived").limit(500)) as unknown as ItemRow[]).map(toItem); },
+    /** Shared clothes arrive already stripped of prices, notes and history by the database. */
+    async shared(target: { wardrobe: string } | { outfit: string }) { const v = check(await sb.rpc("shared_view", target)) as unknown as { name: string; items: (Pick<Garment, "id" | "name" | "category" | "pattern" | "fit" | "formality" | "warmth" | "seasons" | "occasions" | "status" | "colours" | "tags"> & { thumbnail: string | null })[] }; return { name: v.name, items: v.items.map((g) => ({ ...g, favourite: false, wearCount: 0, lastWornOn: null, price: null, currency: "INR" as Currency })) }; },
     async create(input: ItemInput, photos: { kind: ImageKind; file: Upload; type?: string }[] = [], extra: Partial<Insert<"clothing_items">> = {}, embedding?: number[] | null) {
       const me = await uid(), { colours, tags, ...row } = input;
       const wardrobe_id = row.wardrobe_id ?? check(await sb.from("wardrobes").select("id").eq("owner_id", me).eq("is_default", true).single()).id;

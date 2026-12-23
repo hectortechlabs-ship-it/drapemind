@@ -1,0 +1,27 @@
+"use client";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAction, useApi, useEntitlements, useMe } from "@drapemind/api-client";
+import { showDay } from "@drapemind/utilities";
+import { Meter } from "@/components/outfit";
+import { Button, Dialog, Notice, PageHead, Skeleton } from "@/components/ui";
+import { PLAN_COPY, priceOf } from "@/lib/plans";
+import { fail, say } from "@/lib/store";
+
+const load = (src: string) => new Promise<void>((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement("script"); s.src = src; s.onload = () => ok(); s.onerror = () => no(new Error("The payment window could not load. You have not been charged.")); document.head.append(s); });
+const METERS: [string, string][] = [["outfits", "Rounds of looks today"], ["vision", "Photos recognised today"], ["stylist", "Messages to Drapa today"], ["colour_monthly", "Colour readings this month"], ["tryon_monthly", "Try-ons this month"]];
+export default function Page() { return <Suspense><Plans /></Suspense>; }
+function Plans() {
+  const api = useApi(), qc = useQueryClient(), me = useMe().data, ent = useEntitlements().data, back = useSearchParams().get("checkout") === "done", [cancel, setCancel] = useState(false), india = (me?.profile.currency ?? "INR") === "INR";
+  const plans = useQuery({ queryKey: ["plans"], queryFn: api.services.plans }).data, sub = useQuery({ queryKey: ["subscription"], queryFn: api.services.subscription, refetchInterval: back ? 4000 : false }).data, status = useQuery({ queryKey: ["billing-status"], queryFn: api.services.billing.status }).data, ready = india ? status?.razorpay : status?.stripe;
+  // A plan changes only when the provider's signed webhook arrives, never because this page says so.
+  const buy = useAction(async (plan: string) => { const r = await api.services.billing.checkout(plan, india ? "razorpay" : "stripe"); if (r.url) { location.href = r.url; return; } await load("https://checkout.razorpay.com/v1/checkout.js"); const R = (window as unknown as { Razorpay: new (o: object) => { open(): void } }).Razorpay; new R({ key: r.key_id, subscription_id: r.subscription_id, name: "DrapeMind AI", description: `${r.name} plan`, theme: { color: "#191919" }, handler: () => { say("Payment received by Razorpay. Your plan updates once it is confirmed."); const t = setInterval(() => { void qc.invalidateQueries({ queryKey: ["subscription"] }); void qc.invalidateQueries({ queryKey: ["entitlements"] }); }, 3000); setTimeout(() => clearInterval(t), 60000); } }).open(); }, [], { onError: fail });
+  const stop = useAction(() => api.services.billing.cancel(), [["subscription"], ["entitlements"]], { onSuccess: () => { setCancel(false); say("Cancelled. You keep the plan until the period ends."); }, onError: fail });
+  if (!plans || !sub || !ent) return <Skeleton className="h-96" />;
+  return <><PageHead title="Your plan">You are on {ent.name}.{sub.current_period_end ? ` ${sub.cancel_at_period_end ? "Ends" : "Renews"} on ${showDay(sub.current_period_end, "en", { day: "numeric", month: "long", year: "numeric" })}.` : ""}</PageHead>
+    {back && sub.plan_id === "free" && <div className="mb-8"><Notice>Waiting for the payment provider to confirm. This page updates by itself.</Notice></div>}{status && !ready && <div className="mb-8"><Notice>Paid plans cannot be bought yet, because no payment provider is connected. Nothing you see here can charge you.</Notice></div>}
+    <section className="mb-14 grid gap-x-10 gap-y-5 sm:grid-cols-2 lg:grid-cols-3"><Meter label="Pieces in your wardrobe" value={Math.min(100, Math.round((ent.items / ent.limits.items) * 100))} note={`${ent.items} of ${ent.limits.items}`} />{METERS.filter(([k]) => ent.limits[k]).map(([k, l]) => <Meter key={k} label={l} value={Math.min(100, Math.round(((ent.usage[k] ?? 0) / ent.limits[k]) * 100))} note={`${ent.usage[k] ?? 0} of ${ent.limits[k]}`} />)}</section>
+    <ul className="grid border-t border-line md:grid-cols-3 md:divide-x md:divide-line">{plans.map((p) => <li key={p.id} className="flex flex-col border-b border-line py-8 md:px-8 md:first:pl-0"><h2 className="text-3xl">{p.name}</h2><p className="mt-2"><span className="font-serif text-5xl tabular-nums">{priceOf(p, india)}</span>{p.price_inr > 0 && <span className="text-muted"> a month</span>}</p><ul className="my-6 flex-1 space-y-2">{PLAN_COPY[p.id]?.map((x) => <li key={x} className="border-l border-gold pl-3">{x}</li>)}</ul>{p.id === ent.plan ? <><p className="flex min-h-11 items-center text-muted">Your current plan</p>{sub.provider_subscription_id && !sub.cancel_at_period_end && <Button kind="quiet" size="sm" className="self-start px-0" onClick={() => setCancel(true)}>Cancel plan</Button>}</> : p.id !== "free" && <Button kind={p.id === "premium" ? "solid" : "line"} disabled={!ready} busy={buy.isPending && buy.variables === p.id} onClick={() => buy.mutate(p.id)}>Choose {p.name}</Button>}</li>)}</ul>
+    <Dialog open={cancel} onClose={() => setCancel(false)} title="Cancel your plan?" description="You keep everything until the end of the period you paid for. After that your clothes stay, and the free limits apply."><Button kind="danger" busy={stop.isPending} onClick={() => stop.mutate(undefined)}>Cancel at period end</Button></Dialog></>;
+}

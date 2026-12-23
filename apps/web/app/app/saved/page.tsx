@@ -1,0 +1,24 @@
+"use client";
+import { Heart } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { useAction, useApi, useItems, useLocale, useOutfits, type OutfitRow } from "@drapemind/api-client";
+import { OCCASION_LABELS, type Occasion } from "@drapemind/shared-types";
+import { localDay, plural, translator } from "@drapemind/utilities";
+import { OutfitBoard } from "@/components/outfit";
+import { Button, ButtonLink, Chip, Dialog, Empty, Field, Input, PageHead, Problem, Skeleton, Textarea } from "@/components/ui";
+import { fail, say } from "@/lib/store";
+
+export default function Saved() {
+  const api = useApi(), router = useRouter(), q = useOutfits(), items = useItems(), t = translator(useLocale()), [open, setOpen] = useState<OutfitRow | null>(null), [day, setDay] = useState(localDay()), [name, setName] = useState(""), [notes, setNotes] = useState(""), [fav, setFav] = useState(false), refresh = [["outfits"], ["calendar"]];
+  const pieces = (o: OutfitRow) => o.outfit_items.flatMap((i) => items.find((g) => g.id === i.item_id) ?? []);
+  const wear = useAction((o: OutfitRow) => api.outfits.wear(pieces(o).map((g) => g.id), localDay(), o.id), [["items"], ["wears"], ...refresh], { onSuccess: (n) => say(n ? "Logged as worn today." : "Already logged for today."), onError: fail });
+  const patch = useAction((v: { id: string; is_favourite?: boolean; name?: string; notes?: string | null }) => { const { id, ...r } = v; return api.outfits.patch(id, r); }, refresh, { onError: fail }), remove = useAction((id: string) => api.outfits.remove(id), refresh, { onSuccess: () => { setOpen(null); say("Look deleted. The clothes stay."); }, onError: fail }), plan = useAction((id: string) => api.calendar.schedule(id, day), refresh, { onSuccess: () => { setOpen(null); say("Added to your calendar."); }, onError: fail });
+  if (q.isPending) return <div className="grid gap-8 sm:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="aspect-[5/6]" />)}</div>; if (q.isError) return <Problem error={q.error} retry={() => q.refetch()} />;
+  const list = q.data.filter((o) => !fav || o.is_favourite);
+  return <><PageHead title={t("saved")} action={q.data.length ? <Chip on={fav} onClick={() => setFav(!fav)}><Heart className="size-4" />{t("favourites")}</Chip> : null} />
+    {!list.length ? <Empty title={fav ? "No favourites yet" : "No saved looks yet"} action={<ButtonLink href="/app/outfits">{t("makeLooks")}</ButtonLink>}>Looks you save, schedule or wear are kept here.</Empty> : <ul className="grid grid-cols-2 gap-x-6 gap-y-12 md:grid-cols-3 lg:grid-cols-4">{list.map((o) => { const p = pieces(o); return <li key={o.id} className="defer"><button type="button" className="group w-full text-left" onClick={() => { setOpen(o); setName(o.name); setNotes(o.notes ?? ""); }}><OutfitBoard items={p} animate={false} className="transition-transform duration-500 group-hover:-translate-y-1" /><span className="mt-3 block font-serif text-xl leading-tight">{o.name}</span><span className="text-sm text-muted">{o.occasion ? OCCASION_LABELS[o.occasion as Occasion] ?? o.occasion : plural(p.length, "piece")}{p.length < o.outfit_items.length ? ", some pieces are gone" : ""}</span></button></li>; })}</ul>}
+    <Dialog wide open={!!open} onClose={() => setOpen(null)} title={open?.name ?? ""}>{open && <div className="grid gap-8 sm:grid-cols-2"><OutfitBoard items={pieces(open)} /><div className="space-y-5"><Field label="Name">{(p) => <Input {...p} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />}</Field><Field label="Notes">{(p) => <Textarea {...p} value={notes} onChange={(e) => setNotes(e.target.value)} />}</Field><Button size="sm" kind="line" busy={patch.isPending} disabled={!name.trim()} onClick={() => patch.mutate({ id: open.id, name: name.trim(), notes: notes || null }, { onSuccess: () => say("Saved.") })}>{t("save")}</Button>
+      <div className="flex items-end gap-2 border-t border-line pt-5"><Field label={t("schedule")} className="flex-1">{(p) => <Input {...p} type="date" min={localDay()} value={day} onChange={(e) => setDay(e.target.value)} />}</Field><Button kind="line" busy={plan.isPending} disabled={!day} onClick={() => plan.mutate(open.id)}>Add</Button></div>
+      <div className="flex flex-wrap gap-2.5"><Button busy={wear.isPending} disabled={!pieces(open).length} onClick={() => wear.mutate(open)}>{t("wearToday")}</Button><Button kind="line" onClick={() => { patch.mutate({ id: open.id, is_favourite: !open.is_favourite }); setOpen({ ...open, is_favourite: !open.is_favourite }); }}><Heart className={open.is_favourite ? "fill-current" : ""} />Favourite</Button><Button kind="line" onClick={() => router.push(`/app/fitting-room?outfit=${open.id}`)}>{t("edit")}</Button><Button kind="danger" busy={remove.isPending} onClick={() => remove.mutate(open.id)}>{t("delete")}</Button></div></div></div>}</Dialog></>;
+}
