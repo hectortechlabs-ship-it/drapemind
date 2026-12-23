@@ -61,3 +61,7 @@ test("someone can download their data and erase the account", async ({ page }) =
 test("visitors are sent to sign in, and the contact form reaches us", async ({ page }) => {
   await page.goto("/app/wardrobe"); await expect(page).toHaveURL(/login\?next=/); await page.goto("/contact"); await page.getByLabel("Your email").fill("visitor@example.com"); await page.getByLabel("Subject").fill("Hello"); await page.getByLabel("Message").fill("A question about plans"); await page.getByRole("button", { name: "Send" }).click(); await expect(page.getByText(/Your message is with us/)).toBeVisible();
 });
+test("a photo of yourself can only be added after agreeing @phone", async ({ page }) => {
+  const errors = watch(page); await signUp(page); await page.goto("/app/try-on"); await expect(page.getByRole("heading", { name: "See your clothes on you" })).toBeVisible();
+  await expect(page.locator("[inert]")).toHaveCount(1); await page.getByRole("checkbox").check(); await expect(page.locator("[inert]")).toHaveCount(0); await expect(page.getByRole("button", { name: "Take photo" })).toBeEnabled(); expect(errors.filter((e) => !/pose_landmarker|TensorFlow|Failed to fetch/.test(e))).toEqual([]);
+});

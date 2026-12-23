@@ -68,8 +68,8 @@ test("Stripe signatures are checked, including their age", async () => {
   const head = (t) => ({ "stripe-signature": `t=${t},v1=${createHmac("sha256", "whsec_test").update(`${t}.${raw}`).digest("hex")}` }), now = Math.floor(Date.now() / 1000);
   assert.equal(await hook(head(now - 4000), raw), 401); assert.equal(plan(p.id), "free/active"); assert.equal(await hook(head(now), raw), 200); assert.equal(plan(p.id), "premium/active");
 });
-test("payments, try-on and unknown plans say they are not set up instead of pretending", async () => {
-  const p = await person(); assert.equal((await p.call("billing", { action: "checkout", plan: "premium", provider: "razorpay" })).body.error.code, "NOT_CONFIGURED"); assert.deepEqual((await p.call("try-on", { action: "status" })).body.configured, false); assert.equal((await p.call("try-on", { action: "create" })).body.error.code, "NOT_CONFIGURED");
+test("payments and unknown plans say they are not set up instead of pretending", async () => {
+  const p = await person(); assert.equal((await p.call("billing", { action: "checkout", plan: "premium", provider: "razorpay" })).body.error.code, "NOT_CONFIGURED");
 });
 test("deleting an account removes its photos and its sign-in", async () => {
   const p = await person(), path = `${p.id}/a.webp`; const up = await fetch(`${URL_}/storage/v1/object/wardrobe-originals/${path}`, { method: "POST", headers: { ...p.h, "content-type": "image/webp" }, body: "x" }); assert.equal(up.status, 200);
@@ -79,4 +79,26 @@ test("deleting an account removes its photos and its sign-in", async () => {
 test("expired try-on photos are cleared by the scheduled job", async () => {
   const p = await person(), path = `${p.id}/old.webp`; await fetch(`${URL_}/storage/v1/object/try-on-inputs/${path}`, { method: "POST", headers: { ...p.h, "content-type": "image/webp" }, body: "x" }); sql(`update storage.objects set created_at = now() - interval '2 days' where name='${path}'`);
   const secret = sql("select decrypted_secret from vault.decrypted_secrets where name='maintenance_secret'"); const r = await fetch(`${URL_}/functions/v1/maintenance`, { method: "POST", headers: { "x-maintenance-secret": secret, "content-type": "application/json" }, body: "{}" }); assert.equal(r.status, 200, await r.text()); assert.equal(sql(`select count(*) from storage.objects where name='${path}'`), "0");
+});
+
+test("outfits on a photo: consent, ownership, one charge per outfit, refunds, and everything deleted on request", async () => {
+  let answer = "ok", asked = 0;
+  const flux = createServer(async (req, res) => { for await (const _ of req); asked++; res.setHeader("content-type", "application/json");
+    if (answer === "ok") return res.end(JSON.stringify({ result: { image: Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString("base64") } }));
+    res.writeHead(answer === "spent" ? 429 : 400); res.end(JSON.stringify({ errors: [answer === "spent" ? { code: 3036, message: "daily free allocation" } : { code: 3030, message: "Your output has been flagged" }] })); }).listen(8098, "0.0.0.0");
+  try {
+    const p = await person(), other = await person(), used = () => Number(sql(`select coalesce(sum(used),0) from public.usage_records where owner_id='${p.id}' and metric='tryon'`)), count = (b, id = p.id) => Number(sql(`select count(*) from storage.objects where bucket_id='${b}' and name like '${id}/%'`));
+    const item = (id) => sql(`insert into public.clothing_items (owner_id, wardrobe_id, name, category) select '${id}', w.id, 'Shirt', 'shirt' from public.wardrobes w where w.owner_id='${id}' and w.is_default returning id`).split("\n")[0];
+    const mine = item(p.id), second = item(p.id), theirs = item(other.id), photo = `${p.id}/on-me/me.webp`, put = (who, path) => fetch(`${URL_}/storage/v1/object/profile-images/${path}`, { method: "POST", headers: { ...who.h, "content-type": "image/webp" }, body: "x" });
+    const ask = (over = {}) => p.call("try-on", { action: "create", photo_path: photo, groups: [[mine]], images: [...image(), ...image()], size: [640, 1024], ...over });
+    assert.equal((await p.call("try-on", { action: "status" })).body.configured, true); assert.equal((await put(p, photo)).status, 200); assert.notEqual((await put(other, `${p.id}/on-me/x.webp`)).status, 200);
+    assert.equal((await ask()).body.error.code, "CONSENT_REQUIRED"); await p.consent("virtual_try_on");
+    assert.equal((await ask({ photo_path: `${other.id}/on-me/me.webp` })).status, 403); assert.equal((await ask({ groups: [[theirs]] })).status, 403); assert.equal((await ask({ size: [4096, 4096] })).body.error.code, "BAD_SIZE"); assert.equal(asked, 0);
+    const a = await ask(); assert.equal(a.status, 200, JSON.stringify(a.body)); assert.equal(a.body.status, "completed"); assert.equal(count("try-on-results"), 1); assert.equal(used(), 1);
+    assert.equal((await ask()).body.id, a.body.id); assert.equal(asked, 1, "the same outfit is not made twice"); assert.equal(used(), 1);
+    answer = "refused"; assert.equal((await ask({ groups: [[second]] })).body.error.code, "REFUSED"); answer = "spent"; assert.equal((await ask({ groups: [[second]] })).body.error.code, "DAILY_FREE_LIMIT"); assert.equal(used(), 1); answer = "ok";
+    sql(`update public.usage_records set used = 8 where owner_id='${p.id}' and metric='tryon'`); assert.equal((await ask({ groups: [[second]] })).body.error.code, "LIMIT_REACHED");
+    const seen = await fetch(`${URL_}/storage/v1/object/try-on-results/${a.body.result_path}`, { headers: other.h }); assert.notEqual(seen.status, 200); await seen.text();
+    assert.equal((await p.call("try-on", { action: "forget" })).status, 200); assert.equal(count("try-on-results") + count("profile-images"), 0); assert.equal(sql(`select count(*) from public.virtual_try_on_jobs where owner_id='${p.id}'`), "0"); assert.equal((await ask()).body.error.code, "CONSENT_REQUIRED");
+  } finally { flux.close(); }
 });

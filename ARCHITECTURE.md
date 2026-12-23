@@ -15,7 +15,7 @@ flowchart LR
   cron --> fn
   fn --> ai[Cloudflare Workers AI, or OpenAI or Gemini]
   fn --> wx[Open-Meteo]
-  fn --> tryon[FASHN try-on]
+  fn --> tryon[FLUX.2 klein on Cloudflare]
   fn --> pay[Razorpay and Stripe]
   fn --> worker[Image worker, optional]
   pay -- signed webhook --> fn

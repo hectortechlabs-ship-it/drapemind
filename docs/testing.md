@@ -15,6 +15,10 @@ For the server functions, put this in `supabase/functions/.env` before starting 
 ```
 OPENAI_API_KEY=local-test
 OPENAI_BASE_URL=http://host.docker.internal:8099
+AI_PROVIDER=openai
+CLOUDFLARE_ACCOUNT_ID=local-test
+CLOUDFLARE_API_TOKEN=local-test
+CLOUDFLARE_BASE_URL=http://host.docker.internal:8098
 RAZORPAY_WEBHOOK_SECRET=rzp_test_hook
 STRIPE_WEBHOOK_SECRET=whsec_test
 CUTOUT_URL=http://host.docker.internal:8099

@@ -5,7 +5,7 @@
 - [ ] Supabase site address and redirect URLs
 - [ ] SMTP provider
 - [ ] Staff role for yourself
-- [ ] Keys for try-on, weather, Razorpay, Stripe
+- [ ] Keys for weather, Razorpay, Stripe
 - [ ] Expo, Google Play and Apple accounts
 - [ ] Legal read of privacy and terms
 
